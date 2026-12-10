@@ -1,0 +1,1674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Draft value heatmap</title>
+<style>/* Dark theme matching the Streamlit dashboard (colours from charts.py). */
+:root { color-scheme: dark; }
+/* Some rules below set display on elements the page hides (a control on a tab it doesn't
+   change, M14), so hidden always wins. */
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: #0e1117;
+  color: #fafafa;
+  font: 16px/1.5 "Source Sans Pro", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+main { max-width: 1500px; margin: 0 auto; padding: 24px 32px 48px; }
+h1 { font-size: 2rem; margin: 0 0 12px; }
+h2 { font-size: 1.4rem; margin: 32px 0 4px; }
+a { color: #8cc4ff; }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 16px; }
+.site-nav { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; margin: -8px 0 8px; }
+.site-nav-link {
+  display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box;
+  padding: 0 14px; border: 1px solid #4a4d57; border-radius: 8px; background: #262730;
+  color: #8cc4ff; text-decoration: none;
+}
+.site-nav-link:hover, .site-nav-link:focus-visible { border-color: #8cc4ff; }
+.lock-link { font-size: 0.9rem; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 8px; }
+select, input, button {
+  font: inherit; color: #fafafa; background: #262730;
+  border: 1px solid #4a4d57; border-radius: 6px; padding: 6px 10px;
+}
+button { cursor: pointer; background: #338ced; border-color: #338ced; }
+button:disabled { opacity: 0.6; cursor: wait; }
+.chart { width: 100%; min-height: 560px; }
+.chart-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.chart-title { font-size: 1.1rem; margin: 12px 0 0; }
+.study-question { font-size: 1.2rem; margin: 20px 0 4px; }
+.captions { margin: 4px 0; }
+.caption { color: #c9cdd4; font-size: 0.875rem; margin: 4px 0; }
+/* Lines that are data or state rather than explanation (M14): the footer, the best possible
+   draft card's ranking, the Picks tab's empty state. */
+.data-line { color: #c9cdd4; font-size: 0.875rem; margin: 4px 0; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; font-size: 0.9rem; margin-top: 8px; }
+th, td { padding: 6px 12px; border-bottom: 1px solid #30333d; text-align: left; }
+th { color: #c9cdd4; font-weight: 600; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.unowned td { color: #a3a8b4; font-style: italic; }
+.league-list { font-size: 1.2rem; }
+#lock-screen { max-width: 420px; margin: 12vh auto 0; }
+#unlock-form { display: flex; flex-direction: column; gap: 10px; }
+.remember { color: #c9cdd4; font-size: 0.9rem; }
+#unlock-error { color: #ff9c9c; min-height: 1.5em; margin: 0; }
+footer { margin-top: 32px; }
+@media (max-width: 600px) {
+  main { padding: 16px 12px 32px; }
+  h1 { font-size: 1.5rem; }
+  h2 { font-size: 1.2rem; }
+  th, td { padding: 6px 8px; }
+}
+/* League picker (M10): above the season picker; full width on a phone, long names cut. */
+.league-field { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; max-width: 100%; }
+.league-field select { min-height: 44px; min-width: 220px; max-width: 100%; text-overflow: ellipsis; }
+@media (max-width: 600px) {
+  .league-field { flex-direction: column; align-items: stretch; gap: 4px; }
+  .league-field select { width: 100%; min-width: 0; box-sizing: border-box; }
+  /* The season picker matches the League picker under it: full width, 44 px tall. */
+  .season-field { display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: 100%; }
+  .season-field select { width: 100%; min-height: 44px; box-sizing: border-box; }
+}
+/* Team scores toggle (M9): a segmented control, full width on a phone. */
+.scale-field { display: flex; align-items: center; gap: 8px; }
+.scale-label { color: #c9cdd4; }
+.seg-toggle { display: inline-flex; border: 1px solid #4a4d57; border-radius: 6px; overflow: hidden; }
+.seg-option { background: #262730; border: 0; border-radius: 0; min-height: 44px; padding: 6px 14px; }
+.seg-option[aria-checked="true"] { background: #338ced; }
+/* Expectation method (M13): long labels on a desktop, short ones on a phone; an option with
+   no data for the season is greyed out, with the reason as its tooltip (M14). */
+.seg-option .phone-only { display: none; }
+.seg-option:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (max-width: 600px) {
+  .scale-field { flex-direction: column; align-items: stretch; gap: 4px; width: 100%; }
+  .seg-toggle { display: flex; width: 100%; box-sizing: border-box; }
+  .seg-option { flex: 1 1 50%; }
+  .seg-option .wide-only { display: none; }
+  .seg-option .phone-only { display: inline; }
+}
+/* League history (M5): manager grids and their tables. */
+.history-title { font-size: 1.05rem; margin: 20px 0 0; }
+.grid-chart { width: 100%; }
+.picks-heading { font-size: 0.95rem; margin: 12px 0 0; }
+.picks-table td.num, .picks-table th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.picks-table td, .picks-table th { padding: 6px 8px; }
+/* Value kept (M5e): on a phone only the shares and the most points elsewhere stay. */
+@media (max-width: 600px) {
+  .kept td:nth-child(2), .kept th:nth-child(2), .kept td:nth-child(3), .kept th:nth-child(3),
+  .kept td:nth-child(5), .kept th:nth-child(5),
+  .history-kept td:nth-child(3), .history-kept th:nth-child(3),
+  .history-kept td:nth-child(4), .history-kept th:nth-child(4),
+  .history-kept td:nth-child(6), .history-kept th:nth-child(6) { display: none; }
+  .kept td, .kept th, .history-kept td, .history-kept th { padding: 6px 6px; }
+}
+.picks-table .phone-only { display: none; }
+.picks-table td:nth-child(2) { white-space: nowrap; }
+@media (max-width: 600px) {
+  .picks-table .wide-only { display: none; }
+  .picks-table .phone-only { display: inline; color: #c9cdd4; }
+  .picks-table { font-size: 0.85rem; }
+  .picks-table td, .picks-table th { padding: 6px 5px; }
+}
+/* Best possible draft card (M7b): a table on desktop, two-line rows on a phone. */
+.hs-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 8px 0; }
+.hs-field select { min-height: 44px; min-width: 220px; }
+.hs-toggle { display: inline-flex; border: 1px solid #4a4d57; border-radius: 6px; overflow: hidden; }
+.hs-rule { background: #262730; border: 0; border-radius: 0; min-height: 44px; padding: 6px 14px; }
+.hs-rule[aria-checked="true"] { background: #338ced; }
+.hs-title { font-weight: 600; margin: 12px 0 0; }
+.hs-summary { margin: 4px 0; font-variant-numeric: tabular-nums; }
+.hs-table td.num { white-space: nowrap; }
+.hs-list { display: none; list-style: none; padding: 0; margin: 8px 0; }
+.hs-list li { border-bottom: 1px solid #30333d; padding: 6px 0; font-size: 0.9rem; }
+.hs-line { display: flex; align-items: baseline; gap: 5px; min-width: 0; white-space: nowrap; }
+.hs-pick { font-variant-numeric: tabular-nums; color: #c9cdd4; }
+.hs-label { color: #c9cdd4; flex: none; }
+.hs-name { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.hs-pos { color: #c9cdd4; flex: none; font-size: 0.875rem; }
+.hs-note { flex: none; color: #c9cdd4; font-size: 0.8rem; }
+.hs-val { flex: none; padding: 0 4px; border-radius: 4px; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+  .hs-wide { display: none; }
+  .hs-list { display: block; }
+  .hs-controls { flex-direction: column; align-items: stretch; }
+  .hs-field, .hs-field select, .hs-toggle { width: 100%; box-sizing: border-box; }
+  .hs-field { display: flex; flex-direction: column; gap: 4px; }
+  .hs-rule { flex: 1 1 50%; }
+}
+.public-link { color: #c9cdd4; font-size: 0.9rem; margin-top: 24px; }
+/* League page tabs (M14). The toggles sit inline on a desktop and behind the View button on
+   a phone; the tab bar sticks to the top and scrolls sideways inside itself if it must. */
+.view-toggle { display: none; }
+.view-options { display: contents; }
+.tab-bar {
+  position: sticky; top: 0; z-index: 10; display: flex; gap: 4px; margin: 0;
+  background: #0e1117; border-bottom: 1px solid #30333d; overflow-x: auto; scrollbar-width: none;
+}
+/* The space above the bar is on its anchor, so a tab change scrolls the bar to the very top. */
+.tab-anchor { height: 16px; }
+.tab {
+  flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 0;
+  border-bottom: 3px solid transparent; background: transparent; color: #c9cdd4; white-space: nowrap;
+}
+.tab:hover { color: #fafafa; }
+.tab[aria-selected="true"] { color: #fafafa; border-bottom-color: #338ced; font-weight: 600; }
+.tab:focus-visible { outline: 2px solid #8cc4ff; outline-offset: -2px; }
+.tab-panel > h2:first-child, .tab-panel > .history-part:first-child > .history-title {
+  margin-top: 16px;
+}
+@media (max-width: 600px) {
+  .site-nav { gap: 6px; }
+  .site-nav-link { flex: 1 1 auto; justify-content: center; padding: 0 8px; font-size: 0.85rem; }
+  .controls { gap: 8px; }
+  .view-toggle {
+    display: block; width: 100%; min-height: 44px; text-align: left;
+    background: #262730; border-color: #4a4d57;
+  }
+  .view-toggle::after { content: " ▾"; float: right; }
+  .view-toggle[aria-expanded="true"]::after { content: " ▴"; }
+  .view-options { display: none; }
+  .view-toggle[aria-expanded="true"] + .view-options {
+    display: flex; flex-direction: column; gap: 8px; width: 100%;
+  }
+  .tab-anchor { height: 8px; }
+  .tab-bar { gap: 0; }
+  .tab { padding: 0 9px; flex: 1 0 auto; }
+}
+</style>
+</head>
+<body>
+<main>
+<section id="lock-screen" hidden>
+  <h1>Draft value heatmap</h1>
+  <p>This page is password-protected. Ask your league for the password.</p>
+  <form id="unlock-form" autocomplete="off">
+    <label for="unlock-password">Password</label>
+    <input id="unlock-password" type="password" autocomplete="current-password" required>
+    <label class="remember"><input id="unlock-remember" type="checkbox"> Remember on this device</label>
+    <button type="submit">Unlock</button>
+    <p id="unlock-error" role="alert"></p>
+  </form>
+  <p class="public-link">No password? <a href="league/">Build the heatmap for any Sleeper league</a>.</p>
+</section>
+<div id="app" hidden></div>
+<noscript><p>This page needs JavaScript.</p></noscript>
+</main>
+<script id="page-params" type="application/json">{"kdf":"PBKDF2","hash":"SHA-256","iterations":600000,"salt_bytes":16,"cipher":"AES-GCM","key_bits":256,"iv_bytes":12,"tag_bits":128,"tag_placement":"appended"}</script>
+<script id="page-data" type="application/json">{"salt":"dNRK0cnh1xkxO/kczN4Eow==","iv":"dP9l6VvvW75DB/nz","ciphertext":"/+UOMhkf75KDRr28LmrTb2YHxXIOvtGadrcwrwNzp/8izaBVWCr20i7SRvutgCbpG0Hpsj7nfNADvPzSWBGdIJJUjjHzPSJ5ZyMxjXnn62+we/Fm/t1L6AVZZ0idoHy+AOQtTQseyP+YsyQ8kpAAhMF8QmVpz5jQEO3Meb6B5Y2c/JXotxPKJigMVR6DgprZGbc4u4mieU1T5SEKABlK1Oo99ZplYPr5m5Ksj0d38bd5VEAxJk1mEt2g6np/qrPoGzc1/EmqO1h1S2ohon+pC5coIOunzAxBgEraXIEqS86HMGg++wuqArhJyYKxIRcLBp8AySmFvw63UpFsXTqfx9ejMC9yMnhdjdcatpdRKNu/RqQuIQ0S6fHQI9ZoLcMANqhp4CfdTMzRrmsUH7tRXIbtfL1G5x+Mhrf0c4XdYCkIUACt+9rgkOAdltNirHp4/3zxPQAGAjbPsoH2hwKwVKbwmLDehh610OczTcCrXdXwDuYmPNxsMUXNbbSgHJuoSWwS4Ik="}</script>
+
+<script>/*
+ * Unlocks a password-protected page (docs/PLAN.md M4b) with the browser's WebCrypto API.
+ *
+ * The page embeds the parameters from sleeper_analysis/crypto.py (PARAMS) as JSON and an
+ * envelope {salt, iv, ciphertext}. The key is PBKDF2-SHA256(password, salt), the cipher
+ * AES-256-GCM with the tag appended to the ciphertext. Only the derived key is ever
+ * stored, never the password: in sessionStorage by default, in localStorage when the
+ * reader ticks "remember on this device".
+ *
+ * The same file runs under Node for the test suite (module.exports), so the tests check
+ * the decrypt logic that ships in the page.
+ */
+(function (root) {
+  "use strict";
+
+  const STORE_PREFIX = "sleeper-analysis-key:";
+  const subtle = () => root.crypto.subtle;
+
+  function b64ToBytes(text) {
+    const binary = root.atob(text);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  }
+
+  function bytesToB64(bytes) {
+    let binary = "";
+    for (const b of new Uint8Array(bytes)) binary += String.fromCharCode(b);
+    return root.btoa(binary);
+  }
+
+  async function deriveKey(params, password, salt) {
+    const material = await subtle().importKey(
+      "raw", new TextEncoder().encode(password), params.kdf, false, ["deriveKey"]
+    );
+    return subtle().deriveKey(
+      { name: params.kdf, hash: params.hash, salt: salt, iterations: params.iterations },
+      material,
+      { name: params.cipher, length: params.key_bits },
+      true, // extractable, so the derived key (not the password) can be remembered
+      ["decrypt"]
+    );
+  }
+
+  async function decryptWithKey(params, key, envelope) {
+    const iv = b64ToBytes(envelope.iv);
+    if (iv.length !== params.iv_bytes) throw new Error("bad IV length");
+    const plain = await subtle().decrypt(
+      { name: params.cipher, iv: iv, tagLength: params.tag_bits },
+      key,
+      b64ToBytes(envelope.ciphertext)
+    );
+    return new TextDecoder().decode(plain);
+  }
+
+  /* Resolves to {text, key}; rejects when the password is wrong (the GCM tag won't match). */
+  async function decryptWithPassword(params, password, envelope) {
+    const key = await deriveKey(params, password, b64ToBytes(envelope.salt));
+    return { text: await decryptWithKey(params, key, envelope), key: key };
+  }
+
+  async function exportKey(key) {
+    return bytesToB64(await subtle().exportKey("raw", key));
+  }
+
+  async function importKey(params, rawB64) {
+    return subtle().importKey(
+      "raw", b64ToBytes(rawB64), { name: params.cipher, length: params.key_bits }, true,
+      ["decrypt"]
+    );
+  }
+
+  /* ---- Browser only below: key storage and the password form. ---- */
+
+  function stores() {
+    return [root.sessionStorage, root.localStorage].filter(Boolean);
+  }
+
+  function forgetAll() {
+    for (const store of stores()) {
+      for (const name of Object.keys(store)) {
+        if (name.startsWith(STORE_PREFIX)) store.removeItem(name);
+      }
+    }
+  }
+
+  function storedKey(salt) {
+    for (const store of stores()) {
+      const value = store.getItem(STORE_PREFIX + salt);
+      if (value) return value;
+    }
+    return null;
+  }
+
+  function remember(salt, rawB64, onDevice) {
+    forgetAll(); // a key for another salt (an older password) is useless now
+    root.sessionStorage.setItem(STORE_PREFIX + salt, rawB64);
+    if (onDevice) root.localStorage.setItem(STORE_PREFIX + salt, rawB64);
+  }
+
+  function lock() {
+    forgetAll();
+    root.location.reload();
+  }
+
+  /*
+   * Wires the page's password form. `onUnlock(text)` receives the decrypted content. A key
+   * remembered from an earlier visit is tried first, so moving between pages doesn't ask
+   * again, and nor does a later build: the salt only changes with the password.
+   */
+  async function start(params, envelope, onUnlock) {
+    const doc = root.document;
+    const form = doc.getElementById("unlock-form");
+    const input = doc.getElementById("unlock-password");
+    const onDevice = doc.getElementById("unlock-remember");
+    const error = doc.getElementById("unlock-error");
+    const button = form.querySelector("button");
+    const screen = doc.getElementById("lock-screen");
+
+    function open(text) {
+      screen.hidden = true;
+      onUnlock(text);
+    }
+
+    const saved = storedKey(envelope.salt);
+    if (saved) {
+      try {
+        open(await decryptWithKey(params, await importKey(params, saved), envelope));
+        return;
+      } catch (e) {
+        forgetAll();
+      }
+    }
+    screen.hidden = false;
+    input.focus();
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      error.textContent = "";
+      button.disabled = true;
+      button.textContent = "Unlocking…";
+      try {
+        const result = await decryptWithPassword(params, input.value, envelope);
+        remember(envelope.salt, await exportKey(result.key), onDevice.checked);
+        input.value = "";
+        open(result.text);
+      } catch (e) {
+        error.textContent = "Wrong password. Try again.";
+        input.select();
+      } finally {
+        button.disabled = false;
+        button.textContent = "Unlock";
+      }
+    });
+  }
+
+  const api = {
+    decryptWithPassword: decryptWithPassword,
+    decryptWithKey: decryptWithKey,
+    exportKey: exportKey,
+    importKey: importKey,
+    start: start,
+    lock: lock,
+  };
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.SiteUnlock = api;
+})(typeof self !== "undefined" ? self : globalThis);
+</script>
+<script>!function(f){typeof module!='undefined'&&typeof exports=='object'?module.exports=f():typeof define!='undefined'&&define.amd?define(f):(typeof self!='undefined'?self:this).fflate=f()}(function(){var _e={};"use strict";var t=(typeof module!='undefined'&&typeof exports=='object'?function(_f){"use strict";var e,t=";var __w=require('worker_threads');__w.parentPort.on('message',function(m){onmessage({data:m})}),postMessage=function(m,t){__w.parentPort.postMessage(m,t)},close=process.exit;self=global";try{e=require("worker_threads").Worker}catch(e){}exports.default=e?function(r,n,o,a,s){var u=!1,i=new e(r+t,{eval:!0}).on("error",(function(e){return s(e,null)})).on("message",(function(e){return s(null,e)})).on("exit",(function(e){e&&!u&&s(Error("exited with code "+e),null)}));return i.postMessage(o,a),i.terminate=function(){return u=!0,e.prototype.terminate.call(i)},i}:function(e,t,r,n,o){setImmediate((function(){return o(Error("async operations unsupported - update to Node 12+ (or Node 10-11 with the --experimental-worker CLI flag)"),null)}));var a=function(){};return{terminate:a,postMessage:a}};return _f}:function(_f){"use strict";var e={};_f.default=function(r,t,s,a,n){var o=new Worker(e[t]||(e[t]=URL.createObjectURL(new Blob([r+';addEventListener("error",function(e){e=e.error;postMessage({$e$:[e.message,e.code,e.stack]})})'],{type:"text/javascript"}))));return o.onmessage=function(e){var r=e.data,t=r.$e$;if(t){var s=Error(t[0]);s.code=t[1],s.stack=t[2],n(s,null)}else n(null,r)},o.postMessage(s,a),o};return _f})({}),n=Uint8Array,r=Uint16Array,e=Int32Array,i=new n([0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0,0,0,0]),o=new n([0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13,0,0]),s=new n([16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15]),a=function(t,n){for(var i=new r(31),o=0;o<31;++o)i[o]=n+=1<<t[o-1];var s=new e(i[30]);for(o=1;o<30;++o)for(var a=i[o];a<i[o+1];++a)s[a]=a-i[o]<<5|o;return{b:i,r:s}},u=a(i,2),h=u.b,f=u.r;h[28]=258,f[258]=28;for(var l=a(o,0),c=l.b,p=l.r,v=new r(32768),d=0;d<32768;++d){var g=(43690&d)>>1|(21845&d)<<1;v[d]=((65280&(g=(61680&(g=(52428&g)>>2|(13107&g)<<2))>>4|(3855&g)<<4))>>8|(255&g)<<8)>>1}var y=function(t,n,e){for(var i=t.length,o=0,s=new r(n);o<i;++o)t[o]&&++s[t[o]-1];var a,u=new r(n);for(o=1;o<n;++o)u[o]=u[o-1]+s[o-1]<<1;if(e){a=new r(1<<n);var h=15-n;for(o=0;o<i;++o)if(t[o])for(var f=o<<4|t[o],l=n-t[o],c=u[t[o]-1]++<<l,p=c|(1<<l)-1;c<=p;++c)a[v[c]>>h]=f}else for(a=new r(i),o=0;o<i;++o)t[o]&&(a[o]=v[u[t[o]-1]++]>>15-t[o]);return a},m=new n(288);for(d=0;d<144;++d)m[d]=8;for(d=144;d<256;++d)m[d]=9;for(d=256;d<280;++d)m[d]=7;for(d=280;d<288;++d)m[d]=8;var b=new n(32);for(d=0;d<32;++d)b[d]=5;var w=y(m,9,0),x=y(m,9,1),z=y(b,5,0),k=y(b,5,1),M=function(t){for(var n=t[0],r=1;r<t.length;++r)t[r]>n&&(n=t[r]);return n},S=function(t,n,r){var e=n/8|0;return(t[e]|t[e+1]<<8)>>(7&n)&r},A=function(t,n){var r=n/8|0;return(t[r]|t[r+1]<<8|t[r+2]<<16)>>(7&n)},T=function(t){return(t+7)/8|0},D=function(t,r,e){return(null==r||r<0)&&(r=0),(null==e||e>t.length)&&(e=t.length),new n(t.subarray(r,e))};_e.FlateErrorCode={UnexpectedEOF:0,InvalidBlockType:1,InvalidLengthLiteral:2,InvalidDistance:3,StreamFinished:4,NoStreamHandler:5,InvalidHeader:6,NoCallback:7,InvalidUTF8:8,ExtraFieldTooLong:9,InvalidDate:10,FilenameTooLong:11,StreamFinishing:12,InvalidZipData:13,UnknownCompressionMethod:14};var C=["unexpected EOF","invalid block type","invalid length/literal","invalid distance","stream finished","no stream handler",,"no callback","invalid UTF-8 data","extra field too long","date not in range 1980-2099","filename too long","stream finishing","invalid zip data"],I=function(t,n,r){var e=Error(n||C[t]);if(e.code=t,Error.captureStackTrace&&Error.captureStackTrace(e,I),!r)throw e;return e},U=function(t,r,e,a){var u=t.length,f=a?a.length:0;if(!u||r.f&&!r.l)return e||new n(0);var l=!e,p=l||2!=r.i,v=r.i;l&&(e=new n(3*u));var d=function(t){var r=e.length;if(t>r){var i=new n(Math.max(2*r,t));i.set(e),e=i}},g=r.f||0,m=r.p||0,b=r.b||0,w=r.l,z=r.d,C=r.m,U=r.n,F=8*u;do{if(!w){g=S(t,m,1);var E=S(t,m+1,3);if(m+=3,!E){var Z=t[(J=T(m)+4)-4]|t[J-3]<<8,q=J+Z;if(q>u){v&&I(0);break}p&&d(b+Z),e.set(t.subarray(J,q),b),r.b=b+=Z,r.p=m=8*q,r.f=g;continue}if(1==E)w=x,z=k,C=9,U=5;else if(2==E){var O=S(t,m,31)+257,G=S(t,m+10,15)+4,L=O+S(t,m+5,31)+1;m+=14;for(var H=new n(L),j=new n(19),N=0;N<G;++N)j[s[N]]=S(t,m+3*N,7);m+=3*G;var P=M(j),B=(1<<P)-1,Y=y(j,P,1);for(N=0;N<L;){var J,K=Y[S(t,m,B)];if(m+=15&K,(J=K>>4)<16)H[N++]=J;else{var Q=0,R=0;for(16==J?(R=3+S(t,m,3),m+=2,Q=H[N-1]):17==J?(R=3+S(t,m,7),m+=3):18==J&&(R=11+S(t,m,127),m+=7);R--;)H[N++]=Q}}var V=H.subarray(0,O),W=H.subarray(O);C=M(V),U=M(W),w=y(V,C,1),z=y(W,U,1)}else I(1);if(m>F){v&&I(0);break}}p&&d(b+131072);for(var X=(1<<C)-1,$=(1<<U)-1,_=m;;_=m){var tt=(Q=w[A(t,m)&X])>>4;if((m+=15&Q)>F){v&&I(0);break}if(Q||I(2),tt<256)e[b++]=tt;else{if(256==tt){_=m,w=null;break}var nt=tt-254;tt>264&&(nt=S(t,m,(1<<(it=i[N=tt-257]))-1)+h[N],m+=it);var rt=z[A(t,m)&$],et=rt>>4;if(rt||I(3),m+=15&rt,W=c[et],et>3){var it=o[et];W+=A(t,m)&(1<<it)-1,m+=it}if(m>F){v&&I(0);break}p&&d(b+131072);var ot=b+nt;if(b<W){var st=f-W,at=Math.min(W,ot);for(st+b<0&&I(3);b<at;++b)e[b]=a[st+b]}for(;b<ot;++b)e[b]=e[b-W]}}r.l=w,r.p=_,r.b=b,r.f=g,w&&(g=1,r.m=C,r.d=z,r.n=U)}while(!g);return b!=e.length&&l?D(e,0,b):e.subarray(0,b)},F=function(t,n,r){var e=n/8|0;t[e]|=r<<=7&n,t[e+1]|=r>>8},E=function(t,n,r){var e=n/8|0;t[e]|=r<<=7&n,t[e+1]|=r>>8,t[e+2]|=r>>16},Z=function(t,e){for(var i=[],o=0;o<t.length;++o)t[o]&&i.push({s:o,f:t[o]});var s=i.length,a=i.slice();if(!s)return{t:N,l:0};if(1==s){var u=new n(i[0].s+1);return u[i[0].s]=1,{t:u,l:1}}i.sort((function(t,n){return t.f-n.f})),i.push({s:-1,f:25001});var h=i[0],f=i[1],l=0,c=1,p=2;for(i[0]={s:-1,f:h.f+f.f,l:h,r:f};c!=s-1;)h=i[i[l].f<i[p].f?l++:p++],f=i[l!=c&&i[l].f<i[p].f?l++:p++],i[c++]={s:-1,f:h.f+f.f,l:h,r:f};var v=a[0].s;for(o=1;o<s;++o)a[o].s>v&&(v=a[o].s);var d=new r(v+1),g=q(i[c-1],d,0);if(g>e){o=0;var y=0,m=g-e,b=1<<m;for(a.sort((function(t,n){return d[n.s]-d[t.s]||t.f-n.f}));o<s;++o){var w=a[o].s;if(!(d[w]>e))break;y+=b-(1<<g-d[w]),d[w]=e}for(y>>=m;y>0;){var x=a[o].s;d[x]<e?y-=1<<e-d[x]++-1:++o}for(;o>=0&&y;--o){var z=a[o].s;d[z]==e&&(--d[z],++y)}g=e}return{t:new n(d),l:g}},q=function(t,n,r){return-1==t.s?Math.max(q(t.l,n,r+1),q(t.r,n,r+1)):n[t.s]=r},O=function(t){for(var n=t.length;n&&!t[--n];);for(var e=new r(++n),i=0,o=t[0],s=1,a=function(t){e[i++]=t},u=1;u<=n;++u)if(t[u]==o&&u!=n)++s;else{if(!o&&s>2){for(;s>138;s-=138)a(32754);s>2&&(a(s>10?s-11<<5|28690:s-3<<5|12305),s=0)}else if(s>3){for(a(o),--s;s>6;s-=6)a(8304);s>2&&(a(s-3<<5|8208),s=0)}for(;s--;)a(o);s=1,o=t[u]}return{c:e.subarray(0,i),n:n}},G=function(t,n){for(var r=0,e=0;e<n.length;++e)r+=t[e]*n[e];return r},L=function(t,n,r){var e=r.length,i=T(n+2);t[i]=255&e,t[i+1]=e>>8,t[i+2]=255^t[i],t[i+3]=255^t[i+1];for(var o=0;o<e;++o)t[i+o+4]=r[o];return 8*(i+4+e)},H=function(t,n,e,a,u,h,f,l,c,p,v){F(n,v++,e),++u[256];for(var d=Z(u,15),g=d.t,x=d.l,k=Z(h,15),M=k.t,S=k.l,A=O(g),T=A.c,D=A.n,C=O(M),I=C.c,U=C.n,q=new r(19),H=0;H<T.length;++H)++q[31&T[H]];for(H=0;H<I.length;++H)++q[31&I[H]];for(var j=Z(q,7),N=j.t,P=j.l,B=19;B>4&&!N[s[B-1]];--B);var Y,J,K,Q,R=p+5<<3,V=G(u,m)+G(h,b)+f,W=G(u,g)+G(h,M)+f+14+3*B+G(q,N)+2*q[16]+3*q[17]+7*q[18];if(c>=0&&R<=V&&R<=W)return L(n,v,t.subarray(c,c+p));if(F(n,v,1+(W<V)),v+=2,W<V){Y=y(g,x,0),J=g,K=y(M,S,0),Q=M;var X=y(N,P,0);for(F(n,v,D-257),F(n,v+5,U-1),F(n,v+10,B-4),v+=14,H=0;H<B;++H)F(n,v+3*H,N[s[H]]);v+=3*B;for(var $=[T,I],_=0;_<2;++_){var tt=$[_];for(H=0;H<tt.length;++H)F(n,v,X[rt=31&tt[H]]),v+=N[rt],rt>15&&(F(n,v,tt[H]>>5&127),v+=tt[H]>>12)}}else Y=w,J=m,K=z,Q=b;for(H=0;H<l;++H){var nt=a[H];if(nt>255){var rt;E(n,v,Y[257+(rt=nt>>18&31)]),v+=J[rt+257],rt>7&&(F(n,v,nt>>23&31),v+=i[rt]);var et=31&nt;E(n,v,K[et]),v+=Q[et],et>3&&(E(n,v,nt>>5&8191),v+=o[et])}else E(n,v,Y[nt]),v+=J[nt]}return E(n,v,Y[256]),v+J[256]},j=new e([65540,131080,131088,131104,262176,1048704,1048832,2114560,2117632]),N=new n(0),P=function(t,s,a,u,h,l){var c=l.z||t.length,v=new n(u+c+5*(1+Math.ceil(c/7e3))+h),d=v.subarray(u,v.length-h),g=l.l,y=7&(l.r||0);if(s){y&&(d[0]=l.r>>3);for(var m=j[s-1],b=m>>13,w=8191&m,x=(1<<a)-1,z=l.p||new r(32768),k=l.h||new r(x+1),M=Math.ceil(a/3),S=2*M,A=function(n){return(t[n]^t[n+1]<<M^t[n+2]<<S)&x},C=new e(25e3),I=new r(288),U=new r(32),F=0,E=0,Z=l.i||0,q=0,O=l.w||0,G=0;Z+2<c;++Z){var N=A(Z),P=32767&Z,B=k[N];if(z[P]=B,k[N]=P,O<=Z){var Y=c-Z;if((F>7e3||q>24576)&&(Y>423||!g)){y=H(t,d,0,C,I,U,E,q,G,Z-G,y),q=F=E=0,G=Z;for(var J=0;J<286;++J)I[J]=0;for(J=0;J<30;++J)U[J]=0}var K=2,Q=0,R=w,V=P-B&32767;if(Y>2&&N==A(Z-V))for(var W=Math.min(b,Y)-1,X=Math.min(32767,Z),$=Math.min(258,Y);V<=X&&--R&&P!=B;){if(t[Z+K]==t[Z+K-V]){for(var _=0;_<$&&t[Z+_]==t[Z+_-V];++_);if(_>K){if(K=_,Q=V,_>W)break;var tt=Math.min(V,_-2),nt=0;for(J=0;J<tt;++J){var rt=Z-V+J&32767,et=rt-z[rt]&32767;et>nt&&(nt=et,B=rt)}}}V+=(P=B)-(B=z[P])&32767}if(Q){C[q++]=268435456|f[K]<<18|p[Q];var it=31&f[K],ot=31&p[Q];E+=i[it]+o[ot],++I[257+it],++U[ot],O=Z+K,++F}else C[q++]=t[Z],++I[t[Z]]}}for(Z=Math.max(Z,O);Z<c;++Z)C[q++]=t[Z],++I[t[Z]];y=H(t,d,g,C,I,U,E,q,G,Z-G,y),g||(l.r=7&y|d[y/8|0]<<3,y-=7,l.h=k,l.p=z,l.i=Z,l.w=O)}else{for(Z=l.w||0;Z<c+g;Z+=65535){var st=Z+65535;st>=c&&(d[y/8|0]=g,st=c),y=L(d,y+1,t.subarray(Z,st))}l.i=c}return D(v,0,u+T(y)+h)},B=function(){for(var t=new Int32Array(256),n=0;n<256;++n){for(var r=n,e=9;--e;)r=(1&r&&-306674912)^r>>>1;t[n]=r}return t}(),Y=function(){var t=-1;return{p:function(n){for(var r=t,e=0;e<n.length;++e)r=B[255&r^n[e]]^r>>>8;t=r},d:function(){return~t}}},J=function(){var t=1,n=0;return{p:function(r){for(var e=t,i=n,o=0|r.length,s=0;s!=o;){for(var a=Math.min(s+2655,o);s<a;++s)i+=e+=r[s];e=(65535&e)+15*(e>>16),i=(65535&i)+15*(i>>16)}t=e,n=i},d:function(){return(255&(t%=65521))<<24|(65280&t)<<8|(255&(n%=65521))<<8|n>>8}}},K=function(t,r,e,i,o){if(!o&&(o={l:1},r.dictionary)){var s=r.dictionary.subarray(-32768),a=new n(s.length+t.length);a.set(s),a.set(t,s.length),t=a,o.w=s.length}return P(t,null==r.level?6:r.level,null==r.mem?o.l?Math.ceil(1.5*Math.max(8,Math.min(13,Math.log(t.length)))):20:12+r.mem,e,i,o)},Q=function(t,n){var r={};for(var e in t)r[e]=t[e];for(var e in n)r[e]=n[e];return r},R=function(t,n,r){for(var e=t(),i=""+t,o=i.slice(i.indexOf("[")+1,i.lastIndexOf("]")).replace(/\s+/g,"").split(","),s=0;s<e.length;++s){var a=e[s],u=o[s];if("function"==typeof a){n+=";"+u+"=";var h=""+a;if(a.prototype)if(-1!=h.indexOf("[native code]")){var f=h.indexOf(" ",8)+1;n+=h.slice(f,h.indexOf("(",f))}else for(var l in n+=h,a.prototype)n+=";"+u+".prototype."+l+"="+a.prototype[l];else n+=h}else r[u]=a}return n},V=[],W=function(t){var n=[];for(var r in t)t[r].buffer&&n.push((t[r]=new t[r].constructor(t[r])).buffer);return n},X=function(n,r,e,i){if(!V[e]){for(var o="",s={},a=n.length-1,u=0;u<a;++u)o=R(n[u],o,s);V[e]={c:R(n[a],o,s),e:s}}var h=Q({},V[e].e);return(0,t.default)(V[e].c+";onmessage=function(e){for(var k in e.data)self[k]=e.data[k];onmessage="+r+"}",e,h,W(h),i)},$=function(){return[n,r,e,i,o,s,h,c,x,k,v,C,y,M,S,A,T,D,I,U,Tt,it,ot]},_=function(){return[n,r,e,i,o,s,f,p,w,m,z,b,v,j,N,y,F,E,Z,q,O,G,L,H,T,D,P,K,kt,it]},tt=function(){return[pt,gt,ct,Y,B]},nt=function(){return[vt,dt]},rt=function(){return[yt,ct,J]},et=function(){return[mt]},it=function(t){return postMessage(t,[t.buffer])},ot=function(t){return t&&{out:t.size&&new n(t.size),dictionary:t.dictionary}},st=function(t,n,r,e,i,o){var s=X(r,e,i,(function(t,n){s.terminate(),o(t,n)}));return s.postMessage([t,n],n.consume?[t.buffer]:[]),function(){s.terminate()}},at=function(t){return t.ondata=function(t,n){return postMessage([t,n],[t.buffer])},function(n){n.data.length?(t.push(n.data[0],n.data[1]),postMessage([n.data[0].length])):t.flush()}},ut=function(t,n,r,e,i,o,s){var a,u=X(t,e,i,(function(t,r){t?(u.terminate(),n.ondata.call(n,t)):Array.isArray(r)?1==r.length?(n.queuedSize-=r[0],n.ondrain&&n.ondrain(r[0])):(r[1]&&u.terminate(),n.ondata.call(n,t,r[0],r[1])):s(r)}));u.postMessage(r),n.queuedSize=0,n.push=function(t,r){n.ondata||I(5),a&&n.ondata(I(4,0,1),null,!!r),n.queuedSize+=t.length,u.postMessage([t,a=r],[t.buffer])},n.terminate=function(){u.terminate()},o&&(n.flush=function(){u.postMessage([])})},ht=function(t,n){return t[n]|t[n+1]<<8},ft=function(t,n){return(t[n]|t[n+1]<<8|t[n+2]<<16|t[n+3]<<24)>>>0},lt=function(t,n){return ft(t,n)+4294967296*ft(t,n+4)},ct=function(t,n,r){for(;r;++n)t[n]=r,r>>>=8},pt=function(t,n){var r=n.filename;if(t[0]=31,t[1]=139,t[2]=8,t[8]=n.level<2?4:9==n.level?2:0,t[9]=3,0!=n.mtime&&ct(t,4,Math.floor(new Date(n.mtime||Date.now())/1e3)),r){t[3]=8;for(var e=0;e<=r.length;++e)t[e+10]=r.charCodeAt(e)}},vt=function(t){31==t[0]&&139==t[1]&&8==t[2]||I(6,"invalid gzip data");var n=t[3],r=10;4&n&&(r+=2+(t[10]|t[11]<<8));for(var e=(n>>3&1)+(n>>4&1);e>0;e-=!t[r++]);return r+(2&n)},dt=function(t){var n=t.length;return(t[n-4]|t[n-3]<<8|t[n-2]<<16|t[n-1]<<24)>>>0},gt=function(t){return 10+(t.filename?t.filename.length+1:0)},yt=function(t,n){var r=n.level,e=0==r?0:r<6?1:9==r?3:2;if(t[0]=120,t[1]=e<<6|(n.dictionary&&32),t[1]|=31-(t[0]<<8|t[1])%31,n.dictionary){var i=J();i.p(n.dictionary),ct(t,2,i.d())}},mt=function(t,n){return(8!=(15&t[0])||t[0]>>4>7||(t[0]<<8|t[1])%31)&&I(6,"invalid zlib data"),(t[1]>>5&1)==+!n&&I(6,"invalid zlib data: "+(32&t[1]?"need":"unexpected")+" dictionary"),2+(t[1]>>3&4)};function bt(t,n){return"function"==typeof t&&(n=t,t={}),this.ondata=n,t}var wt=function(){function t(t,r){if("function"==typeof t&&(r=t,t={}),this.ondata=r,this.o=t||{},this.s={l:0,i:32768,w:32768,z:32768},this.b=new n(98304),this.o.dictionary){var e=this.o.dictionary.subarray(-32768);this.b.set(e,32768-e.length),this.s.i=32768-e.length}}return t.prototype.p=function(t,n){this.ondata(K(t,this.o,0,0,this.s),n)},t.prototype.push=function(t,r){this.ondata||I(5),this.s.l&&I(4);var e=t.length+this.s.z;if(e>this.b.length){if(e>2*this.b.length-32768){var i=new n(-32768&e);i.set(this.b.subarray(0,this.s.z)),this.b=i}var o=this.b.length-this.s.z;this.b.set(t.subarray(0,o),this.s.z),this.s.z=this.b.length,this.p(this.b,!1),this.b.set(this.b.subarray(-32768)),this.b.set(t.subarray(o),32768),this.s.z=t.length-o+32768,this.s.i=32766,this.s.w=32768}else this.b.set(t,this.s.z),this.s.z+=t.length;this.s.l=1&r,(this.s.z>this.s.w+8191||r)&&(this.p(this.b,r||!1),this.s.w=this.s.i,this.s.i-=2)},t.prototype.flush=function(){this.ondata||I(5),this.s.l&&I(4),this.p(this.b,!1),this.s.w=this.s.i,this.s.i-=2},t}();_e.Deflate=wt;var xt=function(){return function(t,n){ut([_,function(){return[at,wt]}],this,bt.call(this,t,n),(function(t){var n=new wt(t.data);onmessage=at(n)}),6,1)}}();function zt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[_],(function(t){return it(kt(t.data[0],t.data[1]))}),0,r)}function kt(t,n){return K(t,n||{},0,0)}_e.AsyncDeflate=xt,_e.deflate=zt,_e.deflateSync=kt;var Mt=function(){function t(t,r){"function"==typeof t&&(r=t,t={}),this.ondata=r;var e=t&&t.dictionary&&t.dictionary.subarray(-32768);this.s={i:0,b:e?e.length:0},this.o=new n(32768),this.p=new n(0),e&&this.o.set(e)}return t.prototype.e=function(t){if(this.ondata||I(5),this.d&&I(4),this.p.length){if(t.length){var r=new n(this.p.length+t.length);r.set(this.p),r.set(t,this.p.length),this.p=r}}else this.p=t},t.prototype.c=function(t){this.s.i=+(this.d=t||!1);var n=this.s.b,r=U(this.p,this.s,this.o);this.ondata(D(r,n,this.s.b),this.d),this.o=D(r,this.s.b-32768),this.s.b=this.o.length,this.p=D(this.p,this.s.p/8|0),this.s.p&=7},t.prototype.push=function(t,n){this.e(t),this.c(n)},t}();_e.Inflate=Mt;var St=function(){return function(t,n){ut([$,function(){return[at,Mt]}],this,bt.call(this,t,n),(function(t){var n=new Mt(t.data);onmessage=at(n)}),7,0)}}();function At(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[$],(function(t){return it(Tt(t.data[0],ot(t.data[1])))}),1,r)}function Tt(t,n){return U(t,{i:2},n&&n.out,n&&n.dictionary)}_e.AsyncInflate=St,_e.inflate=At,_e.inflateSync=Tt;var Dt=function(){function t(t,n){this.c=Y(),this.l=0,this.v=1,wt.call(this,t,n)}return t.prototype.push=function(t,n){this.c.p(t),this.l+=t.length,wt.prototype.push.call(this,t,n)},t.prototype.p=function(t,n){var r=K(t,this.o,this.v&&gt(this.o),n&&8,this.s);this.v&&(pt(r,this.o),this.v=0),n&&(ct(r,r.length-8,this.c.d()),ct(r,r.length-4,this.l)),this.ondata(r,n)},t.prototype.flush=function(){wt.prototype.flush.call(this)},t}();_e.Gzip=Dt,_e.Compress=Dt;var Ct=function(){return function(t,n){ut([_,tt,function(){return[at,wt,Dt]}],this,bt.call(this,t,n),(function(t){var n=new Dt(t.data);onmessage=at(n)}),8,1)}}();function It(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[_,tt,function(){return[Ut]}],(function(t){return it(Ut(t.data[0],t.data[1]))}),2,r)}function Ut(t,n){n||(n={});var r=Y(),e=t.length;r.p(t);var i=K(t,n,gt(n),8),o=i.length;return pt(i,n),ct(i,o-8,r.d()),ct(i,o-4,e),i}_e.AsyncGzip=Ct,_e.AsyncCompress=Ct,_e.gzip=It,_e.compress=It,_e.gzipSync=Ut,_e.compressSync=Ut;var Ft=function(){function t(t,n){this.v=1,this.r=0,Mt.call(this,t,n)}return t.prototype.push=function(t,r){if(Mt.prototype.e.call(this,t),this.r+=t.length,this.v){var e=this.p.subarray(this.v-1),i=e.length>3?vt(e):4;if(i>e.length){if(!r)return}else this.v>1&&this.onmember&&this.onmember(this.r-e.length);this.p=e.subarray(i),this.v=0}Mt.prototype.c.call(this,r),!this.s.f||this.s.l||r||(this.v=T(this.s.p)+9,this.s={i:0},this.o=new n(0),this.push(new n(0),r))},t}();_e.Gunzip=Ft;var Et=function(){return function(t,n){var r=this;ut([$,nt,function(){return[at,Mt,Ft]}],this,bt.call(this,t,n),(function(t){var n=new Ft(t.data);n.onmember=function(t){return postMessage(t)},onmessage=at(n)}),9,0,(function(t){return r.onmember&&r.onmember(t)}))}}();function Zt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[$,nt,function(){return[qt]}],(function(t){return it(qt(t.data[0],t.data[1]))}),3,r)}function qt(t,r){var e=vt(t);return e+8>t.length&&I(6,"invalid gzip data"),U(t.subarray(e,-8),{i:2},r&&r.out||new n(dt(t)),r&&r.dictionary)}_e.AsyncGunzip=Et,_e.gunzip=Zt,_e.gunzipSync=qt;var Ot=function(){function t(t,n){this.c=J(),this.v=1,wt.call(this,t,n)}return t.prototype.push=function(t,n){this.c.p(t),wt.prototype.push.call(this,t,n)},t.prototype.p=function(t,n){var r=K(t,this.o,this.v&&(this.o.dictionary?6:2),n&&4,this.s);this.v&&(yt(r,this.o),this.v=0),n&&ct(r,r.length-4,this.c.d()),this.ondata(r,n)},t.prototype.flush=function(){wt.prototype.flush.call(this)},t}();_e.Zlib=Ot;var Gt=function(){return function(t,n){ut([_,rt,function(){return[at,wt,Ot]}],this,bt.call(this,t,n),(function(t){var n=new Ot(t.data);onmessage=at(n)}),10,1)}}();function Lt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[_,rt,function(){return[Ht]}],(function(t){return it(Ht(t.data[0],t.data[1]))}),4,r)}function Ht(t,n){n||(n={});var r=J();r.p(t);var e=K(t,n,n.dictionary?6:2,4);return yt(e,n),ct(e,e.length-4,r.d()),e}_e.AsyncZlib=Gt,_e.zlib=Lt,_e.zlibSync=Ht;var jt=function(){function t(t,n){Mt.call(this,t,n),this.v=t&&t.dictionary?2:1}return t.prototype.push=function(t,n){if(Mt.prototype.e.call(this,t),this.v){if(this.p.length<6&&!n)return;this.p=this.p.subarray(mt(this.p,this.v-1)),this.v=0}n&&(this.p.length<4&&I(6,"invalid zlib data"),this.p=this.p.subarray(0,-4)),Mt.prototype.c.call(this,n)},t}();_e.Unzlib=jt;var Nt=function(){return function(t,n){ut([$,et,function(){return[at,Mt,jt]}],this,bt.call(this,t,n),(function(t){var n=new jt(t.data);onmessage=at(n)}),11,0)}}();function Pt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[$,et,function(){return[Bt]}],(function(t){return it(Bt(t.data[0],ot(t.data[1])))}),5,r)}function Bt(t,n){return U(t.subarray(mt(t,n&&n.dictionary),-4),{i:2},n&&n.out,n&&n.dictionary)}_e.AsyncUnzlib=Nt,_e.unzlib=Pt,_e.unzlibSync=Bt;var Yt=function(){function t(t,n){this.o=bt.call(this,t,n)||{},this.G=Ft,this.I=Mt,this.Z=jt}return t.prototype.i=function(){var t=this;this.s.ondata=function(n,r){t.ondata(n,r)}},t.prototype.push=function(t,r){if(this.ondata||I(5),this.s)this.s.push(t,r);else{if(this.p&&this.p.length){var e=new n(this.p.length+t.length);e.set(this.p),e.set(t,this.p.length)}else this.p=t;this.p.length>2&&(this.s=31==this.p[0]&&139==this.p[1]&&8==this.p[2]?new this.G(this.o):8!=(15&this.p[0])||this.p[0]>>4>7||(this.p[0]<<8|this.p[1])%31?new this.I(this.o):new this.Z(this.o),this.i(),this.s.push(this.p,r),this.p=null)}},t}();_e.Decompress=Yt;var Jt=function(){function t(t,n){Yt.call(this,t,n),this.queuedSize=0,this.G=Et,this.I=St,this.Z=Nt}return t.prototype.i=function(){var t=this;this.s.ondata=function(n,r,e){t.ondata(n,r,e)},this.s.ondrain=function(n){t.queuedSize-=n,t.ondrain&&t.ondrain(n)}},t.prototype.push=function(t,n){this.queuedSize+=t.length,Yt.prototype.push.call(this,t,n)},t}();function Kt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),31==t[0]&&139==t[1]&&8==t[2]?Zt(t,n,r):8!=(15&t[0])||t[0]>>4>7||(t[0]<<8|t[1])%31?At(t,n,r):Pt(t,n,r)}function Qt(t,n){return 31==t[0]&&139==t[1]&&8==t[2]?qt(t,n):8!=(15&t[0])||t[0]>>4>7||(t[0]<<8|t[1])%31?Tt(t,n):Bt(t,n)}_e.AsyncDecompress=Jt,_e.decompress=Kt,_e.decompressSync=Qt;var Rt=function(t,r,e,i){for(var o in t){var s=t[o],a=r+o,u=i;Array.isArray(s)&&(u=Q(i,s[1]),s=s[0]),s instanceof n?e[a]=[s,u]:(e[a+="/"]=[new n(0),u],Rt(s,a,e,i))}},Vt="undefined"!=typeof TextEncoder&&new TextEncoder,Wt="undefined"!=typeof TextDecoder&&new TextDecoder,Xt=0;try{Wt.decode(N,{stream:!0}),Xt=1}catch(t){}var $t=function(t){for(var n="",r=0;;){var e=t[r++],i=(e>127)+(e>223)+(e>239);if(r+i>t.length)return{s:n,r:D(t,r-1)};i?3==i?(e=((15&e)<<18|(63&t[r++])<<12|(63&t[r++])<<6|63&t[r++])-65536,n+=String.fromCharCode(55296|e>>10,56320|1023&e)):n+=String.fromCharCode(1&i?(31&e)<<6|63&t[r++]:(15&e)<<12|(63&t[r++])<<6|63&t[r++]):n+=String.fromCharCode(e)}},_t=function(){function t(t){this.ondata=t,Xt?this.t=new TextDecoder:this.p=N}return t.prototype.push=function(t,r){if(this.ondata||I(5),r=!!r,this.t)return this.ondata(this.t.decode(t,{stream:!0}),r),void(r&&(this.t.decode().length&&I(8),this.t=null));this.p||I(4);var e=new n(this.p.length+t.length);e.set(this.p),e.set(t,this.p.length);var i=$t(e),o=i.s,s=i.r;r?(s.length&&I(8),this.p=null):this.p=s,this.ondata(o,r)},t}();_e.DecodeUTF8=_t;var tn=function(){function t(t){this.ondata=t}return t.prototype.push=function(t,n){this.ondata||I(5),this.d&&I(4),this.ondata(nn(t),this.d=n||!1)},t}();function nn(t,r){if(r){for(var e=new n(t.length),i=0;i<t.length;++i)e[i]=t.charCodeAt(i);return e}if(Vt)return Vt.encode(t);var o=t.length,s=new n(t.length+(t.length>>1)),a=0,u=function(t){s[a++]=t};for(i=0;i<o;++i){if(a+5>s.length){var h=new n(a+8+(o-i<<1));h.set(s),s=h}var f=t.charCodeAt(i);f<128||r?u(f):f<2048?(u(192|f>>6),u(128|63&f)):f>55295&&f<57344?(u(240|(f=65536+(1047552&f)|1023&t.charCodeAt(++i))>>18),u(128|f>>12&63),u(128|f>>6&63),u(128|63&f)):(u(224|f>>12),u(128|f>>6&63),u(128|63&f))}return D(s,0,a)}function rn(t,n){if(n){for(var r="",e=0;e<t.length;e+=16384)r+=String.fromCharCode.apply(null,t.subarray(e,e+16384));return r}if(Wt)return Wt.decode(t);var i=$t(t),o=i.s;return(r=i.r).length&&I(8),o}_e.EncodeUTF8=tn,_e.strToU8=nn,_e.strFromU8=rn;var en=function(t){return 1==t?3:t<6?2:9==t?1:0},on=function(t,n){return n+30+ht(t,n+26)+ht(t,n+28)},sn=function(t,n,r){var e=ht(t,n+28),i=rn(t.subarray(n+46,n+46+e),!(2048&ht(t,n+8))),o=n+46+e,s=ft(t,n+20),a=r&&4294967295==s?an(t,o):[s,ft(t,n+24),ft(t,n+42)],u=a[0],h=a[1],f=a[2];return[ht(t,n+10),u,h,i,o+ht(t,n+30)+ht(t,n+32),f]},an=function(t,n){for(;1!=ht(t,n);n+=4+ht(t,n+2));return[lt(t,n+12),lt(t,n+4),lt(t,n+20)]},un=function(t){var n=0;if(t)for(var r in t){var e=t[r].length;e>65535&&I(9),n+=e+4}return n},hn=function(t,n,r,e,i,o,s,a){var u=e.length,h=r.extra,f=a&&a.length,l=un(h);ct(t,n,null!=s?33639248:67324752),n+=4,null!=s&&(t[n++]=20,t[n++]=r.os),t[n]=20,n+=2,t[n++]=r.flag<<1|(o<0&&8),t[n++]=i&&8,t[n++]=255&r.compression,t[n++]=r.compression>>8;var c=new Date(null==r.mtime?Date.now():r.mtime),p=c.getFullYear()-1980;if((p<0||p>119)&&I(10),ct(t,n,p<<25|c.getMonth()+1<<21|c.getDate()<<16|c.getHours()<<11|c.getMinutes()<<5|c.getSeconds()>>1),n+=4,-1!=o&&(ct(t,n,r.crc),ct(t,n+4,o<0?-o-2:o),ct(t,n+8,r.size)),ct(t,n+12,u),ct(t,n+14,l),n+=16,null!=s&&(ct(t,n,f),ct(t,n+6,r.attrs),ct(t,n+10,s),n+=14),t.set(e,n),n+=u,l)for(var v in h){var d=h[v],g=d.length;ct(t,n,+v),ct(t,n+2,g),t.set(d,n+4),n+=4+g}return f&&(t.set(a,n),n+=f),n},fn=function(t,n,r,e,i){ct(t,n,101010256),ct(t,n+8,r),ct(t,n+10,r),ct(t,n+12,e),ct(t,n+16,i)},ln=function(){function t(t){this.filename=t,this.c=Y(),this.size=0,this.compression=0}return t.prototype.process=function(t,n){this.ondata(null,t,n)},t.prototype.push=function(t,n){this.ondata||I(5),this.c.p(t),this.size+=t.length,n&&(this.crc=this.c.d()),this.process(t,n||!1)},t}();_e.ZipPassThrough=ln;var cn=function(){function t(t,n){var r=this;n||(n={}),ln.call(this,t),this.d=new wt(n,(function(t,n){r.ondata(null,t,n)})),this.compression=8,this.flag=en(n.level)}return t.prototype.process=function(t,n){try{this.d.push(t,n)}catch(t){this.ondata(t,null,n)}},t.prototype.push=function(t,n){ln.prototype.push.call(this,t,n)},t}();_e.ZipDeflate=cn;var pn=function(){function t(t,n){var r=this;n||(n={}),ln.call(this,t),this.d=new xt(n,(function(t,n,e){r.ondata(t,n,e)})),this.compression=8,this.flag=en(n.level),this.terminate=this.d.terminate}return t.prototype.process=function(t,n){this.d.push(t,n)},t.prototype.push=function(t,n){ln.prototype.push.call(this,t,n)},t}();_e.AsyncZipDeflate=pn;var vn=function(){function t(t){this.ondata=t,this.u=[],this.d=1}return t.prototype.add=function(t){var r=this;if(this.ondata||I(5),2&this.d)this.ondata(I(4+8*(1&this.d),0,1),null,!1);else{var e=nn(t.filename),i=e.length,o=t.comment,s=o&&nn(o),a=i!=t.filename.length||s&&o.length!=s.length,u=i+un(t.extra)+30;i>65535&&this.ondata(I(11,0,1),null,!1);var h=new n(u);hn(h,0,t,e,a,-1);var f=[h],l=function(){for(var t=0,n=f;t<n.length;t++)r.ondata(null,n[t],!1);f=[]},c=this.d;this.d=0;var p=this.u.length,v=Q(t,{f:e,u:a,o:s,t:function(){t.terminate&&t.terminate()},r:function(){if(l(),c){var t=r.u[p+1];t?t.r():r.d=1}c=1}}),d=0;t.ondata=function(e,i,o){if(e)r.ondata(e,i,o),r.terminate();else if(d+=i.length,f.push(i),o){var s=new n(16);ct(s,0,134695760),ct(s,4,t.crc),ct(s,8,d),ct(s,12,t.size),f.push(s),v.c=d,v.b=u+d+16,v.crc=t.crc,v.size=t.size,c&&v.r(),c=1}else c&&l()},this.u.push(v)}},t.prototype.end=function(){var t=this;2&this.d?this.ondata(I(4+8*(1&this.d),0,1),null,!0):(this.d?this.e():this.u.push({r:function(){1&t.d&&(t.u.splice(-1,1),t.e())},t:function(){}}),this.d=3)},t.prototype.e=function(){for(var t=0,r=0,e=0,i=0,o=this.u;i<o.length;i++)e+=46+(h=o[i]).f.length+un(h.extra)+(h.o?h.o.length:0);for(var s=new n(e+22),a=0,u=this.u;a<u.length;a++){var h;hn(s,t,h=u[a],h.f,h.u,-h.c-2,r,h.o),t+=46+h.f.length+un(h.extra)+(h.o?h.o.length:0),r+=h.b}fn(s,t,this.u.length,e,r),this.ondata(null,s,!0),this.d=2},t.prototype.terminate=function(){for(var t=0,n=this.u;t<n.length;t++)n[t].t();this.d=2},t}();function dn(t,r,e){e||(e=r,r={}),"function"!=typeof e&&I(7);var i={};Rt(t,"",i,r);var o=Object.keys(i),s=o.length,a=0,u=0,h=s,f=Array(s),l=[],c=function(){for(var t=0;t<l.length;++t)l[t]()},p=function(t,n){xn((function(){e(t,n)}))};xn((function(){p=e}));var v=function(){var t=new n(u+22),r=a,e=u-a;u=0;for(var i=0;i<h;++i){var o=f[i];try{var s=o.c.length;hn(t,u,o,o.f,o.u,s);var l=30+o.f.length+un(o.extra),c=u+l;t.set(o.c,c),hn(t,a,o,o.f,o.u,s,u,o.m),a+=16+l+(o.m?o.m.length:0),u=c+s}catch(t){return p(t,null)}}fn(t,a,f.length,e,r),p(null,t)};s||v();for(var d=function(t){var n=o[t],r=i[n],e=r[0],h=r[1],d=Y(),g=e.length;d.p(e);var y=nn(n),m=y.length,b=h.comment,w=b&&nn(b),x=w&&w.length,z=un(h.extra),k=0==h.level?0:8,M=function(r,e){if(r)c(),p(r,null);else{var i=e.length;f[t]=Q(h,{size:g,crc:d.d(),c:e,f:y,m:w,u:m!=n.length||w&&b.length!=x,compression:k}),a+=30+m+z+i,u+=76+2*(m+z)+(x||0)+i,--s||v()}};if(m>65535&&M(I(11,0,1),null),k)if(g<16e4)try{M(null,kt(e,h))}catch(t){M(t,null)}else l.push(zt(e,h,M));else M(null,e)},g=0;g<h;++g)d(g);return c}function gn(t,r){r||(r={});var e={},i=[];Rt(t,"",e,r);var o=0,s=0;for(var a in e){var u=e[a],h=u[0],f=u[1],l=0==f.level?0:8,c=(M=nn(a)).length,p=f.comment,v=p&&nn(p),d=v&&v.length,g=un(f.extra);c>65535&&I(11);var y=l?kt(h,f):h,m=y.length,b=Y();b.p(h),i.push(Q(f,{size:h.length,crc:b.d(),c:y,f:M,m:v,u:c!=a.length||v&&p.length!=d,o:o,compression:l})),o+=30+c+g+m,s+=76+2*(c+g)+(d||0)+m}for(var w=new n(s+22),x=o,z=s-o,k=0;k<i.length;++k){var M;hn(w,(M=i[k]).o,M,M.f,M.u,M.c.length);var S=30+M.f.length+un(M.extra);w.set(M.c,M.o+S),hn(w,o,M,M.f,M.u,M.c.length,M.o,M.m),o+=16+S+(M.m?M.m.length:0)}return fn(w,o,i.length,z,x),w}_e.Zip=vn,_e.zip=dn,_e.zipSync=gn;var yn=function(){function t(){}return t.prototype.push=function(t,n){this.ondata(null,t,n)},t.compression=0,t}();_e.UnzipPassThrough=yn;var mn=function(){function t(){var t=this;this.i=new Mt((function(n,r){t.ondata(null,n,r)}))}return t.prototype.push=function(t,n){try{this.i.push(t,n)}catch(t){this.ondata(t,null,n)}},t.compression=8,t}();_e.UnzipInflate=mn;var bn=function(){function t(t,n){var r=this;n<32e4?this.i=new Mt((function(t,n){r.ondata(null,t,n)})):(this.i=new St((function(t,n,e){r.ondata(t,n,e)})),this.terminate=this.i.terminate)}return t.prototype.push=function(t,n){this.i.terminate&&(t=D(t,0)),this.i.push(t,n)},t.compression=8,t}();_e.AsyncUnzipInflate=bn;var wn=function(){function t(t){this.onfile=t,this.k=[],this.o={0:yn},this.p=N}return t.prototype.push=function(t,r){var e=this;if(this.onfile||I(5),this.p||I(4),this.c>0){var i=Math.min(this.c,t.length),o=t.subarray(0,i);if(this.c-=i,this.d?this.d.push(o,!this.c):this.k[0].push(o),(t=t.subarray(i)).length)return this.push(t,r)}else{var s=0,a=0,u=void 0,h=void 0;this.p.length?t.length?((h=new n(this.p.length+t.length)).set(this.p),h.set(t,this.p.length)):h=this.p:h=t;for(var f=h.length,l=this.c,c=l&&this.d,p=function(){var t,n=ft(h,a);if(67324752==n){s=1,u=a,v.d=null,v.c=0;var r=ht(h,a+6),i=ht(h,a+8),o=2048&r,c=8&r,p=ht(h,a+26),d=ht(h,a+28);if(f>a+30+p+d){var g=[];v.k.unshift(g),s=2;var y,m=ft(h,a+18),b=ft(h,a+22),w=rn(h.subarray(a+30,a+=30+p),!o);4294967295==m?(t=c?[-2]:an(h,a),m=t[0],b=t[1]):c&&(m=-1),a+=d,v.c=m;var x={name:w,compression:i,start:function(){if(x.ondata||I(5),m){var t=e.o[i];t||x.ondata(I(14,"unknown compression type "+i,1),null,!1),(y=m<0?new t(w):new t(w,m,b)).ondata=function(t,n,r){x.ondata(t,n,r)};for(var n=0,r=g;n<r.length;n++)y.push(r[n],!1);e.k[0]==g&&e.c?e.d=y:y.push(N,!0)}else x.ondata(null,N,!0)},terminate:function(){y&&y.terminate&&y.terminate()}};m>=0&&(x.size=m,x.originalSize=b),v.onfile(x)}return"break"}if(l){if(134695760==n)return u=a+=12+(-2==l&&8),s=3,v.c=0,"break";if(33639248==n)return u=a-=4,s=3,v.c=0,"break"}},v=this;a<f-4&&"break"!==p();++a);if(this.p=N,l<0){var d=h.subarray(0,s?u-12-(-2==l&&8)-(134695760==ft(h,u-16)&&4):a);c?c.push(d,!!s):this.k[+(2==s)].push(d)}if(2&s)return this.push(h.subarray(a),r);this.p=h.subarray(a)}r&&(this.c&&I(13),this.p=null)},t.prototype.register=function(t){this.o[t.compression]=t},t}();_e.Unzip=wn;var xn="function"==typeof queueMicrotask?queueMicrotask:"function"==typeof setTimeout?setTimeout:function(t){t()};function zn(t,r,e){e||(e=r,r={}),"function"!=typeof e&&I(7);var i=[],o=function(){for(var t=0;t<i.length;++t)i[t]()},s={},a=function(t,n){xn((function(){e(t,n)}))};xn((function(){a=e}));for(var u=t.length-22;101010256!=ft(t,u);--u)if(!u||t.length-u>65558)return a(I(13,0,1),null),o;var h=ht(t,u+8);if(h){var f=h,l=ft(t,u+16),c=4294967295==l||65535==f;if(c){var p=ft(t,u-12);(c=101075792==ft(t,p))&&(f=h=ft(t,p+32),l=ft(t,p+48))}for(var v=r&&r.filter,d=function(r){var e=sn(t,l,c),u=e[0],f=e[1],p=e[2],d=e[3],g=e[4],y=on(t,e[5]);l=g;var m=function(t,n){t?(o(),a(t,null)):(n&&(s[d]=n),--h||a(null,s))};if(!v||v({name:d,size:f,originalSize:p,compression:u}))if(u)if(8==u){var b=t.subarray(y,y+f);if(p<524288||f>.8*p)try{m(null,Tt(b,{out:new n(p)}))}catch(t){m(t,null)}else i.push(At(b,{size:p},m))}else m(I(14,"unknown compression type "+u,1),null);else m(null,D(t,y,y+f));else m(null,null)},g=0;g<f;++g)d()}else a(null,{});return o}function kn(t,r){for(var e={},i=t.length-22;101010256!=ft(t,i);--i)(!i||t.length-i>65558)&&I(13);var o=ht(t,i+8);if(!o)return{};var s=ft(t,i+16),a=4294967295==s||65535==o;if(a){var u=ft(t,i-12);(a=101075792==ft(t,u))&&(o=ft(t,u+32),s=ft(t,u+48))}for(var h=r&&r.filter,f=0;f<o;++f){var l=sn(t,s,a),c=l[0],p=l[1],v=l[2],d=l[3],g=l[4],y=on(t,l[5]);s=g,h&&!h({name:d,size:p,originalSize:v,compression:c})||(c?8==c?e[d]=Tt(t.subarray(y,y+p),{out:new n(v)}):I(14,"unknown compression type "+c):e[d]=D(t,y,y+p))}return e}_e.unzip=zn,_e.unzipSync=kn;return _e});</script>
+<script>/*
+ * Draws an exported page from its payload (docs/PLAN.md M4b). The payload is built by
+ * sleeper_analysis/export.py: figures come from charts.py, the same builder the dashboard
+ * uses, and table HTML and captions are escaped in Python. Holds no data itself.
+ */
+(function (root) {
+  "use strict";
+
+  const doc = root.document;
+  const PLOTLY_CONFIG = { responsive: true, displaylogo: false, modeBarButtonsToRemove: ["lasso2d", "select2d"] };
+  // On a phone the chart keeps a minimum width per team and scrolls sideways, because
+  // squeezing 12 columns into 390 pixels makes the cell numbers and headers overlap. The
+  // header lines are kept under about 75 pixels at desktop sizes and measure about 60 here.
+  const MIN_COLUMN_PX = 66;
+  const AXES_AND_COLORBAR_PX = 200;
+  const TITLE_SPACE_PX = 50;
+  // On a phone the manager names under the bar chart are a long scroll below the top rounds,
+  // so the phone layout repeats each name above its column. Names longer than this are cut
+  // with an ellipsis to fit the column; tapping the header shows the full name.
+  const NAME_LINE_PX = 16;
+  const NAME_MAX_CHARS = 10;
+
+  function make(tag, className, text) {
+    const node = doc.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function captions(lines) {
+    const box = make("div", "captions");
+    for (const line of lines) box.appendChild(make("p", "caption", line));
+    return box;
+  }
+
+  function header(payload, locked) {
+    const top = make("header", "top");
+    top.appendChild(make("h1", "", payload.title));
+    if (locked) {
+      const link = make("a", "lock-link", "Lock");
+      link.href = "#";
+      link.title = "Forget the password on this device";
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        root.SiteUnlock.lock();
+      });
+      top.appendChild(link);
+    }
+    if (payload.links && payload.links.length) top.appendChild(siteNav(payload));
+    return top;
+  }
+
+  // Links to the site's other pages (the position study, all leagues), as buttons on their own
+  // row under the title, so they're easy to find on a phone. Only site pages carry them.
+  function siteNav(payload) {
+    const nav = make("nav", "site-nav");
+    for (const link of payload.links || []) {
+      const a = make("a", "site-nav-link", link.name);
+      a.href = link.href;
+      nav.appendChild(a);
+    }
+    return nav;
+  }
+
+  function footer(payload) {
+    return make("footer", "data-line", "Data as of " + payload.data_as_of + ".");
+  }
+
+  function renderIndex(payload, app, locked) {
+    app.appendChild(header(payload, locked));
+    const list = make("ul", "league-list");
+    for (const league of payload.leagues) {
+      const item = make("li");
+      const link = make("a", "", league.name);
+      link.href = league.href;
+      item.appendChild(link);
+      list.appendChild(item);
+    }
+    app.appendChild(list);
+    if (payload.tools && payload.tools.length) {
+      const tools = make("ul", "league-list");
+      for (const tool of payload.tools) {
+        const item = make("li");
+        const link = make("a", "", tool.name);
+        link.href = tool.href;
+        item.appendChild(link);
+        tools.appendChild(item);
+      }
+      app.appendChild(make("h2", "", "Your own league"));
+      app.appendChild(tools);
+    }
+    if (payload.studies && payload.studies.length) {
+      const studies = make("ul", "league-list");
+      for (const study of payload.studies) {
+        const item = make("li");
+        const link = make("a", "", study.name);
+        link.href = study.href;
+        item.appendChild(link);
+        studies.appendChild(item);
+      }
+      app.appendChild(make("h2", "", "Across many leagues"));
+      app.appendChild(studies);
+    }
+    app.appendChild(footer(payload));
+  }
+
+  // ---- League picker (docs/PLAN.md M10) ----
+  // The site's league list comes from the encrypted payload, so the shell names no league.
+  // Switching opens the other page with the season in the URL fragment; the derived key is
+  // already stored for this tab, so the other page unlocks without asking again.
+  // The Index scale (M9) rides along as "&scale=index", the injury-adjusted reading (M11b)
+  // as "&points=adjusted", the Historical method (M13) as "&method=historical" and the tab
+  // (M14) as "&tab=career", so all of them survive a league switch too. Parameters may come
+  // in any order; unknown ones and unknown values are ignored, and defaults are left out when
+  // the page writes the fragment, so a plain view still writes exactly "#season=2026".
+  const FRAGMENT_VALUES = {
+    season: /^\d{4}$/,
+    scale: /^(points|index)$/,
+    points: /^(total|adjusted)$/,
+    method: /^(rank|historical)$/,
+    tab: /^(draft|best|career|picks|patterns)$/,
+  };
+
+  function parseFragment(hash) {
+    const out = {};
+    const text = typeof hash === "string" && hash.charAt(0) === "#" ? hash.slice(1) : "";
+    for (const part of text.split("&")) {
+      const at = part.indexOf("=");
+      if (at < 0) continue;
+      const key = part.slice(0, at);
+      const value = part.slice(at + 1);
+      if (Object.prototype.hasOwnProperty.call(FRAGMENT_VALUES, key) && FRAGMENT_VALUES[key].test(value)) {
+        out[key] = value;
+      }
+    }
+    return out;
+  }
+
+  function fragmentSeason(hash) {
+    const season = parseFragment(hash).season;
+    return season ? Number(season) : null;
+  }
+
+  function fragment(season, scale, reading, method, tab) {
+    return "#season=" + season + (scale === "index" ? "&scale=index" : "") +
+      (reading === "adjusted" ? "&points=adjusted" : "") +
+      (method === "historical" ? "&method=historical" : "") +
+      (tab && tab !== DEFAULT_TAB ? "&tab=" + tab : "");
+  }
+
+  // The season named in the fragment when this league has it, otherwise the newest (index 0).
+  function initialSeasonIndex(seasons, hash) {
+    const wanted = fragmentSeason(hash);
+    const index = seasons.findIndex((season) => season.season === wanted);
+    return index < 0 ? 0 : index;
+  }
+
+  function leagueHref(league, season, scale, reading, method, tab) {
+    return league.href + fragment(season, scale, reading, method, tab);
+  }
+
+  function leaguePicker(leagues, seasonNow) {
+    const label = make("label", "league-field", "League ");
+    const select = make("select");
+    select.id = "league";
+    leagues.forEach((league, i) => {
+      const option = make("option", "", league.name);
+      option.value = String(i);
+      if (league.current) option.selected = true;
+      select.appendChild(option);
+    });
+    select.addEventListener("change", () => {
+      const league = leagues[Number(select.value)];
+      if (!league.current) {
+        root.location.href = leagueHref(
+          league, seasonNow(), scaleState.scale, readingState.reading, methodState.method, tabState.tab,
+        );
+      }
+    });
+    label.appendChild(select);
+    return label;
+  }
+
+  // ---- Tabs (docs/PLAN.md M14) ----
+  // The league page groups its sections by the question a reader brings, from this season to
+  // all seasons. A tab with nothing to show is left out, and one tab alone shows no tab bar.
+  // `season` and `scale` say whether the Season picker and the Team scores toggle change it.
+  const TABS = [
+    { key: "draft", label: "Draft", season: true, scale: true },
+    { key: "best", label: "Best draft", season: true, scale: false },
+    { key: "career", label: "Career", season: false, scale: true },
+    { key: "picks", label: "Picks", season: false, scale: false },
+    { key: "patterns", label: "Patterns", season: false, scale: false },
+  ];
+  const DEFAULT_TAB = "draft";
+  // Which League history section (M5) goes in which tab, in the tab's order.
+  const HISTORY_TABS = { alltime: "career", kept: "career", picks: "picks", rounds: "patterns", positions: "patterns" };
+  const CAREER_TITLE = "Career: managers across complete seasons";
+  const KEEPER_NOTE = " (keepers at the pick they used)";
+  // Remembered across a re-render (the bring-your-own-league page draws again on a change).
+  const tabState = { tab: DEFAULT_TAB };
+
+  function tabsFor(payload) {
+    const keys = new Set(["draft"]);
+    if (payload.seasons.some((season) => season.hindsight)) keys.add("best");
+    if (payload.career) keys.add("career");
+    for (const section of (payload.history && payload.history.sections) || []) keys.add(HISTORY_TABS[section.key]);
+    return TABS.filter((tab) => keys.has(tab.key));
+  }
+
+  // The WAI-ARIA tabs pattern: a tablist of buttons, each controlling a tabpanel.
+  function tabBar(tabs, onPick) {
+    const bar = make("div", "tab-bar");
+    bar.setAttribute("role", "tablist");
+    bar.setAttribute("aria-label", "Sections");
+    const buttons = tabs.map((tab) => {
+      const button = make("button", "tab", tab.label);
+      button.type = "button";
+      button.id = "tab-" + tab.key;
+      button.dataset.tab = tab.key;
+      button.setAttribute("role", "tab");
+      button.setAttribute("aria-controls", "panel-" + tab.key);
+      bar.appendChild(button);
+      return button;
+    });
+    bar.addEventListener("click", (event) => {
+      const button = event.target && event.target.closest ? event.target.closest(".tab") : event.target;
+      if (button && button.dataset && button.dataset.tab) onPick(button.dataset.tab, false);
+    });
+    bar.addEventListener("keydown", (event) => {
+      const at = buttons.findIndex((b) => b.dataset.tab === tabState.tab);
+      const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: buttons.length - 1 }[event.key];
+      if (to === undefined) return;
+      event.preventDefault();
+      onPick(buttons[(to + buttons.length) % buttons.length].dataset.tab, true);
+    });
+    function sync(chosen) {
+      for (const button of buttons) {
+        const on = button.dataset.tab === chosen;
+        button.setAttribute("aria-selected", String(on));
+        button.setAttribute("tabindex", on ? "0" : "-1");
+        if (on && button.scrollIntoView && bar.scrollWidth > bar.clientWidth) {
+          button.scrollIntoView({ block: "nearest", inline: "nearest" });
+        }
+      }
+    }
+    return { bar: bar, buttons: buttons, sync: sync };
+  }
+
+  function tabPanel(tab) {
+    const panel = make("section", "tab-panel");
+    panel.id = "panel-" + tab.key;
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", "tab-" + tab.key);
+    panel.hidden = true;
+    return panel;
+  }
+
+  function optionLabel(spec, key) {
+    const option = spec.options.find((o) => o.key === key) || spec.options[0];
+    return option.short || option.label.replace(/ \(.*\)$/, "");
+  }
+
+  function renderLeague(payload, app, locked) {
+    app.appendChild(header(payload, locked));
+    const hash = root.location && root.location.hash;
+    const site = Boolean(payload.leagues);
+    let current = initialSeasonIndex(payload.seasons, hash);
+    const wanted = site ? parseFragment(hash) : {};
+    if (payload.scales && wanted.scale) scaleState.scale = wanted.scale;
+    if (wanted.points) readingState.reading = wanted.points;
+    // The method (M13): the page opens on the payload's default ("This season" on the site),
+    // and a site page takes the fragment's choice, even one this league can't show, so it
+    // is remembered for the next season or league.
+    methodState.method = (payload.methods && payload.methods.default) || "rank";
+    if (wanted.method) methodState.method = wanted.method;
+    const tabs = tabsFor(payload);
+    if (site) tabState.tab = wanted.tab || DEFAULT_TAB;
+    if (!tabs.some((tab) => tab.key === tabState.tab)) tabState.tab = DEFAULT_TAB;
+    if (site && payload.leagues.length > 1) {
+      app.appendChild(leaguePicker(payload.leagues, () => payload.seasons[current].season));
+    }
+    const controls = make("div", "controls");
+    const label = make("label", "season-field", "Season ");
+    const select = make("select");
+    select.id = "season";
+    payload.seasons.forEach((season, i) => {
+      const option = make("option", "", season.picker_label);
+      option.value = String(i);
+      if (i === current) option.selected = true;
+      select.appendChild(option);
+    });
+    label.appendChild(select);
+    if (payload.seasons.length > 1) controls.appendChild(label);
+    const methodToggle = payload.methods ? segControl(payload.methods, methodState, "method") : null;
+    const scaleToggle = payload.scales ? segControl(payload.scales, scaleState, "scale") : null;
+    const readingToggle = payload.readings ? segControl(payload.readings, readingState, "reading") : null;
+    const toggles = [methodToggle, scaleToggle, readingToggle].filter(Boolean);
+    // On a phone the toggles sit behind one button naming the current choices, closed on
+    // first load, so the heatmap starts on the first screen; on a desktop they stay inline.
+    const viewButton = make("button", "view-toggle");
+    viewButton.type = "button";
+    viewButton.id = "view-toggle";
+    viewButton.setAttribute("aria-expanded", "false");
+    viewButton.setAttribute("aria-controls", "view-options");
+    const options = make("div", "view-options");
+    options.id = "view-options";
+    for (const toggle of toggles) options.appendChild(toggle.field);
+    if (toggles.length) {
+      controls.appendChild(viewButton);
+      controls.appendChild(options);
+    }
+    let viewOpen = false;
+    viewButton.addEventListener("click", () => {
+      viewOpen = !viewOpen;
+      viewButton.setAttribute("aria-expanded", String(viewOpen));
+    });
+    app.appendChild(controls);
+
+    const bar = tabs.length > 1 ? tabBar(tabs, pick) : null;
+    // Marks where the bar sits before it sticks, so a tab change can scroll back to it.
+    const barAnchor = make("div", "tab-anchor");
+    if (bar) {
+      app.appendChild(barAnchor);
+      app.appendChild(bar.bar);
+    }
+    const panels = {};
+    for (const tab of tabs) panels[tab.key] = app.appendChild(tabPanel(tab));
+
+    // Draft: the heatmap, team totals and value kept this season (M5e).
+    const draft = panels.draft;
+    const chartTitle = draft.appendChild(make("h2", "chart-title"));
+    const scroller = draft.appendChild(make("div", "chart-scroll"));
+    const chart = scroller.appendChild(make("div", "chart"));
+    const totalsHeading = draft.appendChild(make("h2"));
+    const totals = draft.appendChild(make("div", "table-wrap totals"));
+    const keptHeading = draft.appendChild(make("h2"));
+    const kept = draft.appendChild(make("div", "table-wrap kept"));
+    app.appendChild(footer(payload));
+
+    // What each tab was last drawn from; a tab is drawn when shown and its inputs changed,
+    // so a Plotly chart is never drawn at the wrong size in a hidden panel.
+    const drawnFrom = {};
+    let heatmapCompact = null;
+
+    function choices() {
+      const raw = payload.seasons[current];
+      const method = methodState.method === "historical" && Boolean(raw.historical) ? "historical" : "rank";
+      const season = seasonFor(raw, method, readingState.reading);
+      const texts = textsFor(payload, method, readingState.reading);
+      return { raw: raw, method: method, season: season, texts: texts };
+    }
+
+    function drawDraft(c) {
+      const season = c.season;
+      const indexed = scaleState.scale === "index" && Boolean(season.index);
+      const base = indexed ? withIndex(season.figure, season.index) : season.figure;
+      const needed = minChartWidth(base);
+      heatmapCompact = scroller.clientWidth < needed;
+      const fig = heatmapCompact ? compactFigure(base) : base;
+      chart.style.minWidth = heatmapCompact ? needed + "px" : "";
+      chartTitle.hidden = !heatmapCompact;
+      chartTitle.textContent = heatmapCompact ? titleText(season.figure) : "";
+      const config = heatmapCompact
+        ? Object.assign({}, PLOTLY_CONFIG, { displayModeBar: false })
+        : PLOTLY_CONFIG;
+      root.Plotly.react(chart, fig.data, fig.layout, config);
+      totalsHeading.textContent = "Team totals, " + season.label + (indexed ? " (index, 100 = league average)" : "") +
+        (c.raw.keepers ? KEEPER_NOTE : "");
+      totals.innerHTML = indexed ? season.index.totals_html : season.totals_html;
+      const keptData = season.kept;
+      keptHeading.hidden = kept.hidden = !keptData;
+      keptHeading.textContent = keptData ? keptData.heading : "";
+      kept.innerHTML = keptData ? keptData.html : "";
+    }
+
+    function drawHistory(panel, c, key, scale) {
+      const history = c.texts.history;
+      const compact = isCompact(panel);
+      // Each part goes into the page before its figure is drawn, so Plotly sizes it to its box.
+      panel.replaceChildren();
+      let careerShown = key !== "career";
+      for (const section of (history && history.sections) || []) {
+        if (HISTORY_TABS[section.key] !== key) continue;
+        if (!careerShown && section.key === "kept") {
+          careerTable(panel, c, scale);
+          careerShown = true;
+        }
+        const part = panel.appendChild(make("div", "history-part history-" + section.key));
+        historySection(part, section, scale, compact);
+      }
+      if (!careerShown) careerTable(panel, c, scale);
+    }
+
+    // The career table, after the all-time grid and before value kept across seasons.
+    function careerTable(panel, c, scale) {
+      const careerData = scale === "index" && c.texts.career_index ? c.texts.career_index : c.texts.career;
+      panel.appendChild(make("h2", "", CAREER_TITLE));
+      const table = panel.appendChild(make("div", "table-wrap career"));
+      table.innerHTML = careerData ? careerData.html : "";
+    }
+
+    // The inputs a tab is drawn from, as one string; the width only for figures that change
+    // with it.
+    function inputsFor(key, c) {
+      const indexed = scaleState.scale === "index";
+      if (key === "draft") return [current, c.method, readingState.reading, indexed && Boolean(c.season.index), scroller.clientWidth < minChartWidth(c.season.figure)].join("|");
+      if (key === "best") return [current, c.method, readingState.reading].join("|");
+      const compact = isCompact(panels[key]);
+      if (key === "career") return [c.method, readingState.reading, indexed, compact].join("|");
+      if (key === "picks") return [c.method, readingState.reading].join("|");
+      return [c.method, readingState.reading, compact].join("|");
+    }
+
+    function draw(key, c) {
+      const inputs = inputsFor(key, c);
+      if (drawnFrom[key] === inputs) return;
+      drawnFrom[key] = inputs;
+      if (key === "draft") drawDraft(c);
+      else if (key === "best") {
+        renderHindsight(panels.best, c.season.hindsight);
+        if (!c.season.hindsight) panels.best.replaceChildren(make("p", "data-line", "No best possible draft for this season."));
+      } else drawHistory(panels[key], c, key, scaleState.scale === "index" ? "index" : "points");
+    }
+
+    function viewText(tab) {
+      const parts = [];
+      if (methodToggle) parts.push(optionLabel(payload.methods, choices().method));
+      if (scaleToggle && tab.scale) parts.push(optionLabel(payload.scales, scaleState.scale));
+      if (readingToggle) parts.push(optionLabel(payload.readings, readingState.reading));
+      return "View: " + parts.join(" · ");
+    }
+
+    // The controls, the visible panel and the button text for the current choices.
+    function show() {
+      const c = choices();
+      const tab = tabs.find((t) => t.key === tabState.tab);
+      if (methodToggle) {
+        const reason = c.raw.historical_unavailable || "";
+        methodToggle.sync(c.method, { historical: !c.raw.historical }, { historical: reason });
+      }
+      if (scaleToggle) scaleToggle.sync();
+      if (readingToggle) readingToggle.sync();
+      label.hidden = !tab.season;
+      if (scaleToggle) scaleToggle.field.hidden = !tab.scale;
+      viewButton.textContent = viewText(tab);
+      if (bar) bar.sync(tab.key);
+      for (const t of tabs) panels[t.key].hidden = t.key !== tab.key;
+      draw(tab.key, c);
+    }
+
+    // The address always names the season (and the other choices) on show, so a reload or
+    // a shared link opens the same view; only pages in a league list use the fragment.
+    function syncFragment() {
+      if (site && root.history && root.history.replaceState) {
+        root.history.replaceState(
+          null, "", fragment(payload.seasons[current].season, scaleState.scale, readingState.reading, methodState.method, tabState.tab),
+        );
+      }
+    }
+
+    function pick(key, focus) {
+      if (key === tabState.tab) return;
+      // Read where the reader is before the panels swap: drawing a tab for the first time
+      // measures its still-empty panel, and the browser clamps the scroll on that shorter page.
+      const measurable = barAnchor.getBoundingClientRect && root.scrollTo;
+      // The anchor's bottom is where the bar sits before it sticks.
+      const barTop = () => barAnchor.getBoundingClientRect().bottom + (root.scrollY || 0);
+      const pastBar = measurable && (root.scrollY || 0) > barTop();
+      tabState.tab = key;
+      show();
+      syncFragment();
+      if (focus) {
+        const button = bar.buttons.find((b) => b.dataset.tab === key);
+        if (button.focus) button.focus();
+      }
+      // Scrolled past the bar (so it was stuck to the top): bring the new panel's start up
+      // under it, instead of leaving the reader in the middle of the new tab or at the top.
+      // Measured again after show(): hiding or showing the Season picker moves the bar.
+      if (pastBar) root.scrollTo(0, barTop());
+    }
+
+    select.addEventListener("change", () => {
+      current = Number(select.value);
+      show();
+      syncFragment();
+    });
+    for (const toggle of toggles) {
+      toggle.onChange(() => {
+        show();
+        syncFragment();
+      });
+    }
+    root.addEventListener("resize", show);
+    show();
+    syncFragment();
+  }
+
+  // ---- League history (docs/PLAN.md M5) ----
+  // Grids of managers by season, round or position, from history_charts.py. A section's
+  // figure can differ by team-score scale (points or index). On a phone the grid drops its
+  // colour bar and title (the heading above says it) so every column fits without scrolling.
+  const GRID_COMPACT_PX = 600;
+  const GRID_NAME_CHARS = 13;
+  const historyState = {};
+
+  function isCompact(box) {
+    return (box.clientWidth || root.innerWidth || 1000) < GRID_COMPACT_PX;
+  }
+
+  function gridFigure(figure, compact) {
+    const fig = JSON.parse(JSON.stringify(figure));
+    fig.layout.title = { text: "" };
+    fig.layout.margin = Object.assign({}, fig.layout.margin, { t: compact ? 40 : 50 });
+    fig.layout.height = (fig.layout.height || 0) - 30;
+    fig.layout.dragmode = false;
+    fig.layout.xaxis = Object.assign({}, fig.layout.xaxis, { fixedrange: true });
+    fig.layout.yaxis = Object.assign({}, fig.layout.yaxis, { fixedrange: true });
+    if (compact) {
+      fig.data[0].showscale = false;
+      fig.layout.margin = Object.assign(fig.layout.margin, { l: 108, r: 4 });
+      fig.data[1].textfont = Object.assign({}, fig.data[1].textfont, { size: 11 });
+      const ticks = fig.layout.yaxis.ticktext || [];
+      fig.layout.yaxis.ticktext = ticks.map((label) => {
+        const text = label.replace(/<[^>]*>/g, "");
+        if (text.length <= GRID_NAME_CHARS) return label;
+        return label.replace(text, text.slice(0, GRID_NAME_CHARS - 1) + "…");
+      });
+      // Column labels stay level on a phone: long ones break onto a second line.
+      fig.layout.xaxis.tickangle = 0;
+      fig.layout.xaxis.ticktext = (fig.layout.xaxis.ticktext || []).map((label) =>
+        String(label).replace(/ \(partial, wk (\d+)\)/, "<br>wk $1").replace(/ \(partial\)/, "<br>partial").replace(/ /g, "<br>"));
+      fig.layout.xaxis.tickfont = Object.assign({}, fig.layout.xaxis.tickfont, { size: 11 });
+    }
+    return fig;
+  }
+
+  // Best and worst picks (M5b): two pickers over lists computed at export time.
+  // Columns hidden on a phone: Season, Points, POR and Expected POR; the pick cell then
+  // carries the season as '22.
+  const PICK_WIDE_ONLY = [0, 5, 6, 7];
+  const PICK_NUMERIC = [5, 6, 7, 8];
+  historyState.picks = { manager: null, season: 0 };
+
+  function picksTable(section, indexes) {
+    const table = make("table", "picks-table");
+    const head = make("tr");
+    section.columns.forEach((title, i) => {
+      const th = make("th", (PICK_WIDE_ONLY.includes(i) ? "wide-only " : "") + (PICK_NUMERIC.includes(i) ? "num" : ""), title);
+      head.appendChild(th);
+    });
+    const thead = make("thead");
+    thead.appendChild(head);
+    table.appendChild(thead);
+    const body = make("tbody");
+    for (const index of indexes) {
+      const pick = section.picks[index];
+      const tr = make("tr");
+      section.columns.forEach((_, i) => {
+        const value = pick[i];
+        const text = i === 8 ? (value > 0 ? "+" : "") + value.toFixed(1) : PICK_NUMERIC.includes(i) ? value.toFixed(1) : String(value);
+        const td = make("td", (PICK_WIDE_ONLY.includes(i) ? "wide-only " : "") + (PICK_NUMERIC.includes(i) ? "num" : ""), i === 1 ? "" : text);
+        if (i === 1) {
+          td.appendChild(make("span", "phone-only", "\u2019" + String(pick[0]).slice(2) + " "));
+          td.appendChild(make("span", "", text));
+        }
+        if (i === 8) {
+          td.style.background = pick[9];
+          td.style.color = pick[10];
+        }
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    }
+    table.appendChild(body);
+    return table;
+  }
+
+  function picksSection(box, section) {
+    box.appendChild(make("h3", "history-title", section.title));
+    const controls = make("div", "hs-controls");
+    function picker(text, options) {
+      const label = make("label", "hs-field picks-field", text + " ");
+      const select = make("select");
+      options.forEach((option, i) => {
+        const item = make("option", "", option);
+        item.value = String(i);
+        select.appendChild(item);
+      });
+      label.appendChild(select);
+      controls.appendChild(label);
+      return select;
+    }
+    const managerSelect = picker("Manager", section.managers.map((m) => m.name + (m.unowned ? " (unowned)" : "")));
+    const seasonSelect = picker("Season", section.seasons);
+    box.appendChild(controls);
+    const tables = make("div");
+    box.appendChild(tables);
+    const state = historyState.picks;
+    function draw() {
+      let m = section.managers.findIndex((manager) => manager.name === state.manager);
+      if (m < 0) m = 0;
+      const key = m + "|" + state.season;
+      managerSelect.value = String(m);
+      seasonSelect.value = String(state.season);
+      const lists = section.lists[key];
+      const parts = [];
+      if (!lists) {
+        parts.push(make("p", "data-line", "No picks for this choice."));
+      } else {
+        ["Best picks", "Worst picks"].forEach((title, i) => {
+          parts.push(make("h4", "picks-heading", title));
+          const wrap = make("div", "table-wrap");
+          wrap.appendChild(picksTable(section, lists[i]));
+          parts.push(wrap);
+        });
+      }
+      tables.replaceChildren(...parts);
+    }
+    managerSelect.addEventListener("change", () => {
+      state.manager = section.managers[Number(managerSelect.value)].name;
+      draw();
+    });
+    seasonSelect.addEventListener("change", () => {
+      state.season = Number(seasonSelect.value);
+      draw();
+    });
+    draw();
+  }
+
+  function historySection(box, section, scale, compact) {
+    if (section.kind === "picks") {
+      picksSection(box, section);
+      return;
+    }
+    if (section.kind === "table") {
+      box.appendChild(make("h3", "history-title", section.title));
+      const wrap = make("div", "table-wrap history-" + section.key);
+      wrap.innerHTML = section.html;
+      box.appendChild(wrap);
+      return;
+    }
+    const entry = section.scales ? section.scales[scale] || section.scales.points : section;
+    box.appendChild(make("h3", "history-title", entry.title || section.title));
+    const chart = make("div", "grid-chart");
+    box.appendChild(chart);
+    const config = Object.assign({}, PLOTLY_CONFIG, { displayModeBar: false });
+    const fig = gridFigure(entry.figure, compact);
+    root.Plotly.react(chart, fig.data, fig.layout, config);
+  }
+
+  // ---- Team scores: points or indexed to 100 (docs/PLAN.md M9) ----
+  // Both scales are computed at export time; picking Index swaps in the season's index bar
+  // trace, bar axis and 100 line, and the index tables. The choice outlives a season change
+  // and, on the bring-your-own-league page, a re-render after another control changes.
+  const scaleState = { scale: "points" };
+
+  // ---- Points: season total or injury-adjusted (docs/PLAN.md M11b) ----
+  // Both readings are computed ahead (in Python for exports, in the browser on the M6 page);
+  // the adjusted one is a layer on each season: its own heatmap, labels, bar and texts, with
+  // only the layout keys that differ. The choice, like the scale, outlives a season change.
+  const readingState = { reading: "total" };
+
+  function withReading(season) {
+    return withLayer(season, season.adjusted);
+  }
+
+  // A layer replaces the season's parts it carries; its figure brings the traces and only the
+  // layout keys that differ from the base season's.
+  function withLayer(season, layer) {
+    if (!layer) return season;
+    const figure = {
+      data: layer.figure.data,
+      layout: Object.assign({}, season.figure.layout, layer.figure.layout),
+    };
+    const merged = Object.assign({}, season, layer, { figure: figure });
+    delete merged.adjusted;
+    delete merged.historical;
+    return merged;
+  }
+
+  // ---- Expectation method: this season or historical (docs/PLAN.md M13) ----
+  // Both methods are computed at export time. "This season" is the page's base; a season with
+  // a baseline carries Historical as a layer (with its own injury-adjusted layer inside), and
+  // the page texts likewise. A season without one has no layer and says why instead; the
+  // remembered choice stays Historical, so the next season with a baseline shows it again.
+  const methodState = { method: "rank" };
+
+  function seasonFor(season, method, reading) {
+    const adjusted = reading === "adjusted";
+    if (method === "historical" && season.historical) {
+      const hist = season.historical;
+      return withLayer(season, adjusted && hist.adjusted ? hist.adjusted : hist);
+    }
+    return adjusted ? withReading(season) : season;
+  }
+
+  function textsFor(payload, method, reading) {
+    const adjusted = reading === "adjusted" && Boolean(payload.adjusted);
+    const base = adjusted ? Object.assign({}, payload, payload.adjusted) : payload;
+    if (method !== "historical" || !payload.historical) return base;
+    const hist = payload.historical;
+    const layer = adjusted && hist.adjusted ? hist.adjusted : hist;
+    const texts = Object.assign({}, base, layer);
+    // The position breakdown (M5d) is the same for both methods, so Historical carries a
+    // marker and takes "This season"'s grid for the same reading.
+    if (layer.history && base.history) {
+      const shared = {};
+      for (const section of base.history.sections) shared[section.key] = section;
+      texts.history = Object.assign({}, layer.history, {
+        sections: layer.history.sections.map((section) => (section.shared ? shared[section.key] : section)).filter(Boolean),
+      });
+      // The same object for the same choice, so League history isn't redrawn needlessly.
+      const key = reading + "|" + method;
+      historyCache[key] = historyCache[key] && historyCache[key].from === layer.history
+        ? historyCache[key] : { from: layer.history, value: texts.history };
+      texts.history = historyCache[key].value;
+    }
+    return texts;
+  }
+  const historyCache = {};
+
+  // A row of buttons that sets `state[key]`: used for the scale and the reading.
+  function segControl(spec, state, key) {
+    const field = make("div", "scale-field");
+    field.appendChild(make("span", "scale-label", spec.label));
+    const group = make("div", "seg-toggle");
+    group.setAttribute("role", "radiogroup");
+    group.setAttribute("aria-label", spec.label);
+    for (const option of spec.options) {
+      // With a short label (M13), the phone layout shows it instead of the long one.
+      const button = make("button", "seg-option", option.short ? undefined : option.label);
+      if (option.short) {
+        for (const [className, text] of [["wide-only", option.label], ["phone-only", option.short]]) {
+          const span = make("span", className, text);
+          span.dataset.value = option.key;
+          button.appendChild(span);
+        }
+        button.setAttribute("aria-label", option.label);
+      }
+      button.type = "button";
+      button.setAttribute("role", "radio");
+      button.dataset.value = option.key;
+      group.appendChild(button);
+    }
+    field.appendChild(group);
+    // `shown` is the option drawn as chosen when it differs from the remembered state (a
+    // greyed-out Historical shows "This season"); `off` names the options greyed out.
+    // `reasons` says why an option is greyed out (M13): its tooltip and its accessible name,
+    // since the page has no note under the controls (M14).
+    function sync(shown, off, reasons) {
+      const chosen = shown === undefined ? state[key] : shown;
+      for (const button of group.children) {
+        const disabled = Boolean(off && off[button.dataset.value]);
+        const reason = (disabled && reasons && reasons[button.dataset.value]) || "";
+        const option = spec.options.find((o) => o.key === button.dataset.value);
+        button.disabled = disabled;
+        button.setAttribute("aria-disabled", String(disabled));
+        button.setAttribute("aria-checked", String(button.dataset.value === chosen));
+        button.title = reason;
+        if (reason) button.setAttribute("aria-label", reason);
+        else if (option.short) button.setAttribute("aria-label", option.label);
+        else if (button.removeAttribute) button.removeAttribute("aria-label");
+      }
+    }
+    function onChange(callback) {
+      group.addEventListener("click", (event) => {
+        const value = event.target.dataset && event.target.dataset.value;
+        const button = Array.prototype.find.call(group.children, (b) => b.dataset.value === value);
+        if (!value || value === state[key] || (button && button.disabled)) return;
+        state[key] = value;
+        callback();
+      });
+    }
+    sync();
+    return { field: field, sync: sync, onChange: onChange };
+  }
+
+  function withIndex(figure, index) {
+    const data = figure.data.map((trace) => (trace.type === "bar" ? index.bar : trace));
+    const layout = Object.assign({}, figure.layout, { yaxis2: index.yaxis2, shapes: index.shapes });
+    return { data: data, layout: layout };
+  }
+
+  // ---- Best possible draft card (docs/PLAN.md M7b) ----
+  // Everything is computed in Python at export time; this only displays it. A row is
+  // [pick, actual name, actual position, actual value, best name, best position, note,
+  //  best value, gain, short note], each value being [text, background, ink] or ["n/a"].
+  // The manager is kept by name: the dropdown is in draft-slot order, which changes by season.
+  const hindsightState = { manager: null, rule: null };
+
+  function valueCell(tag, value, className) {
+    const cell = make(tag, className, value[0]);
+    if (value.length === 3) {
+      cell.style.background = value[1];
+      cell.style.color = value[2];
+    }
+    return cell;
+  }
+
+  function hindsightTable(rows) {
+    const table = make("table", "hs-table");
+    const head = make("tr");
+    for (const [text, num] of [["Pick"], ["Actual"], ["Value", true], ["Best available"], ["Value", true], ["Gain", true]]) {
+      head.appendChild(make("th", num ? "num" : "", text));
+    }
+    const thead = make("thead");
+    thead.appendChild(head);
+    table.appendChild(thead);
+    const body = make("tbody");
+    for (const row of rows) {
+      const tr = make("tr");
+      tr.appendChild(make("td", "", row[0]));
+      tr.appendChild(make("td", "", row[1] + " (" + row[2] + ")"));
+      tr.appendChild(valueCell("td", row[3], "num"));
+      tr.appendChild(make("td", "", row[4] + " (" + row[5] + ")" + (row[6] ? " · " + row[6] : "")));
+      tr.appendChild(valueCell("td", row[7], "num"));
+      tr.appendChild(valueCell("td", row[8], "num"));
+      body.appendChild(tr);
+    }
+    table.appendChild(body);
+    const wrap = make("div", "table-wrap hs-wide");
+    wrap.appendChild(table);
+    return wrap;
+  }
+
+  // The phone layout: two lines per pick, names cut to fit, values kept whole.
+  function hindsightList(rows) {
+    const list = make("ol", "hs-list");
+    for (const row of rows) {
+      const item = make("li");
+      item.title = row[1] + " → " + row[4] + (row[6] ? " (" + row[6] + ")" : "");
+      const first = make("div", "hs-line");
+      first.appendChild(make("span", "hs-pick", row[0]));
+      first.appendChild(make("span", "hs-label", "Actual:"));
+      first.appendChild(make("span", "hs-name", row[1]));
+      first.appendChild(make("span", "hs-pos", row[2]));
+      first.appendChild(valueCell("span", row[3], "hs-val"));
+      const second = make("div", "hs-line");
+      second.appendChild(make("span", "hs-label", "Best:"));
+      second.appendChild(make("span", "hs-name", row[4]));
+      second.appendChild(make("span", "hs-pos", row[5]));
+      // The note is its own span so it is never cut: only the name gives way.
+      if (row[9]) second.appendChild(make("span", "hs-note", row[9]));
+      second.appendChild(valueCell("span", row[7], "hs-val"));
+      second.appendChild(make("span", "hs-label", "gain"));
+      second.appendChild(valueCell("span", row[8], "hs-val"));
+      item.appendChild(first);
+      item.appendChild(second);
+      list.appendChild(item);
+    }
+    return list;
+  }
+
+  function renderHindsight(box, data) {
+    box.replaceChildren();
+    if (!data) return;
+    box.appendChild(make("h2", "", "Best possible draft"));
+    if (hindsightState.rule === null) hindsightState.rule = data.rules[0].key;
+    let index = data.managers.findIndex((manager) => manager.name === hindsightState.manager);
+    if (index < 0) index = 0;
+    hindsightState.manager = data.managers[index].name;
+    const controls = make("div", "hs-controls");
+    const label = make("label", "hs-field", "Manager ");
+    const select = make("select");
+    select.id = "hs-manager";
+    data.managers.forEach((manager, i) => {
+      const option = make("option", manager.unowned ? "unowned" : "", manager.name + (manager.unowned ? " (unowned)" : ""));
+      option.value = String(i);
+      if (i === index) option.selected = true;
+      select.appendChild(option);
+    });
+    label.appendChild(select);
+    controls.appendChild(label);
+    const toggle = make("div", "hs-toggle");
+    toggle.setAttribute("role", "radiogroup");
+    toggle.setAttribute("aria-label", "Positions");
+    for (const rule of data.rules) {
+      const button = make("button", "hs-rule", rule.label);
+      button.type = "button";
+      button.setAttribute("role", "radio");
+      button.setAttribute("aria-checked", String(rule.key === hindsightState.rule));
+      button.dataset.rule = rule.key;
+      toggle.appendChild(button);
+    }
+    controls.appendChild(toggle);
+    box.appendChild(controls);
+    const body = make("div", "hs-body");
+    box.appendChild(body);
+
+    function draw() {
+      // The bring-your-own-league page (M7c) works cards out on demand instead.
+      const card = data.card ? data.card(hindsightState.rule, index) : data.cards[hindsightState.rule][index];
+      for (const button of toggle.children) {
+        button.setAttribute("aria-checked", String(button.dataset.rule === hindsightState.rule));
+      }
+      body.replaceChildren(
+        make("p", "hs-title", card.title),
+        make("p", "hs-summary", card.summary),
+        hindsightTable(card.rows),
+        hindsightList(card.rows),
+        make("p", "data-line", data.rankingFor ? data.rankingFor(hindsightState.rule) : data.ranking[hindsightState.rule]),
+      );
+    }
+    select.addEventListener("change", () => {
+      index = Number(select.value);
+      hindsightState.manager = data.managers[index].name;
+      draw();
+    });
+    toggle.addEventListener("click", (event) => {
+      const rule = event.target.dataset && event.target.dataset.rule;
+      if (!rule) return;
+      hindsightState.rule = rule;
+      draw();
+    });
+    draw();
+  }
+
+  function teamCount(figure) {
+    const heatmap = figure.data.find((trace) => trace.type === "heatmap");
+    return heatmap && heatmap.x ? heatmap.x.length : 0;
+  }
+
+  function minChartWidth(figure) {
+    return AXES_AND_COLORBAR_PX + MIN_COLUMN_PX * teamCount(figure);
+  }
+
+  function titleText(figure) {
+    const title = figure.layout.title;
+    const text = title && (typeof title === "string" ? title : title.text);
+    return text ? text.replace(/<[^>]*>/g, "") : "";
+  }
+
+  // The phone layout: the title moves out of the chart into the page, where it can wrap,
+  // and dragging is turned off so a swipe scrolls the page instead of zooming the chart.
+  // Tapping a cell still shows its details.
+  function compactFigure(figure) {
+    const layout = JSON.parse(JSON.stringify(figure.layout));
+    layout.title = { text: "" };
+    layout.margin = Object.assign({}, layout.margin);
+    layout.margin.t = Math.max(10, (layout.margin.t || 0) - TITLE_SPACE_PX);
+    layout.height = (layout.height || 0) - TITLE_SPACE_PX;
+    layout.dragmode = false;
+    for (const key of Object.keys(layout)) {
+      if (/^[xy]axis\d*$/.test(key)) layout[key] = Object.assign({}, layout[key], { fixedrange: true });
+    }
+    addNamesAboveColumns(layout);
+    return { data: figure.data.map(narrowHover), layout: layout };
+  }
+
+  // The injury-adjusted hover's games line ("Played 6 of 13 games · 15.0 per game · +53.8
+  // fill-in for 7 missed") is the widest line; on a phone each part gets its own line so the
+  // hover box fits the screen (M11b).
+  function narrowHover(trace) {
+    if (trace.type !== "heatmap" || !trace.customdata) return trace;
+    const split = (text) => (typeof text === "string" ? text.replace(/(Played [^<]*?) · /g, "$1<br>").replace(/(per game) · /g, "$1<br>") : text);
+    const customdata = trace.customdata.map((row) => row.map((cell) => (Array.isArray(cell) ? cell.map(split) : cell)));
+    return Object.assign({}, trace, { customdata: customdata });
+  }
+
+  function shortName(label) {
+    const name = label.replace(/<[^>]*>/g, "");
+    return name.length > NAME_MAX_CHARS ? name.slice(0, NAME_MAX_CHARS - 1) + "…" : name;
+  }
+
+  // The names come from the bar chart's x-axis tick labels (the bottom row of the figure).
+  function columnNames(layout) {
+    for (const key of Object.keys(layout)) {
+      const axis = layout[key];
+      if (/^xaxis\d*$/.test(key) && axis.ticktext && axis.tickvals) {
+        const names = new Map();
+        axis.tickvals.forEach((x, i) => names.set(x, axis.ticktext[i]));
+        return names;
+      }
+    }
+    return new Map();
+  }
+
+  function addNamesAboveColumns(layout) {
+    const names = columnNames(layout);
+    if (!names.size) return;
+    const annotations = (layout.annotations || []).map((note) => Object.assign({}, note));
+    const headers = new Map();
+    for (const note of annotations) {
+      if (note.xref === "x" && note.yref === "y domain") headers.set(note.x, note);
+    }
+    for (const [x, label] of names) {
+      const name = "<b>" + escapeHtml(shortName(label)) + "</b>";
+      const header = headers.get(x);
+      if (header) {
+        header.text = name + "<br>" + header.text;
+      } else {
+        annotations.push({
+          x: x, y: 1, xref: "x", yref: "y domain", yanchor: "bottom", yshift: 4,
+          showarrow: false, align: "center", text: name, font: { size: 11 },
+        });
+      }
+    }
+    layout.annotations = annotations;
+    layout.margin.t += NAME_LINE_PX;
+    layout.height += NAME_LINE_PX;
+  }
+
+  // ---- Value by position and round (docs/PLAN.md M8c) ----
+  // Each (format, season) carries one figure from study_charts.py in the Mean POR view and,
+  // per view, the layer that changes: coloured cells, colour scale, labels and title.
+  // Trace 0 holds the colours, 2 the labels; 1 (grey cells) and 3 (hover) never change.
+  const STUDY_COMPACT_PX = 600;
+
+  // The injury-adjusted reading (M11c) swaps in its own layers, captions and hover.
+  function studyReading(entry, reading) {
+    return reading === "adjusted" && entry.adjusted ? entry.adjusted : entry;
+  }
+
+  function studyFigure(entry, viewKey, compact, reading) {
+    const fig = JSON.parse(JSON.stringify(entry.figure));
+    const chosen = studyReading(entry, reading);
+    const layer = chosen.layers[viewKey];
+    if (chosen.hover) fig.data[3].customdata = chosen.hover;
+    const cells = fig.data[0];
+    cells.z = layer.z;
+    fig.data[1].z = layer.grey;
+    cells.colorscale = layer.colorscale;
+    cells.zmin = layer.zmin;
+    cells.zmax = layer.zmax;
+    if (layer.zmid === null) delete cells.zmid;
+    else cells.zmid = layer.zmid;
+    cells.colorbar = Object.assign({}, cells.colorbar, {
+      title: Object.assign({}, (cells.colorbar || {}).title, { text: layer.colorbar_title }),
+      tickformat: layer.tickformat,
+    });
+    const labels = fig.data[2];
+    labels.x = layer.text_x;
+    labels.y = layer.text_y;
+    labels.text = layer.text;
+    labels.textfont = Object.assign({}, labels.textfont, { color: layer.ink });
+    fig.layout.title = Object.assign({}, fig.layout.title, { text: compact ? "" : layer.title });
+    if (compact) {
+      // A phone keeps every column on screen: no colour bar, narrow margins, smaller text.
+      cells.showscale = false;
+      labels.textfont.size = 11;
+      fig.layout.margin = { l: 34, r: 4, t: 30, b: 10 };
+      fig.layout.yaxis = Object.assign({}, fig.layout.yaxis, { title: { text: "" } });
+    }
+    return fig;
+  }
+
+  function renderStudy(payload, app, locked) {
+    app.appendChild(header(payload, locked));
+    const controls = make("div", "controls");
+    function field(text, id, options) {
+      const label = make("label", "season-field", text + " ");
+      const select = make("select");
+      select.id = id;
+      label.appendChild(select);
+      controls.appendChild(label);
+      return select;
+    }
+    const formatSelect = field("Format", "study-format");
+    const seasonSelect = field("Season", "study-season");
+    const viewSelect = field("Show", "study-view");
+    const readingToggle = payload.readings ? segControl(payload.readings, readingState, "reading") : null;
+    payload.formats.forEach((format, i) => {
+      const option = make("option", "", format.name);
+      option.value = String(i);
+      formatSelect.appendChild(option);
+    });
+    payload.views.forEach((view) => {
+      const option = make("option", "", view.label);
+      option.value = view.key;
+      viewSelect.appendChild(option);
+    });
+    app.appendChild(controls);
+    if (readingToggle) {
+      const row = make("div", "controls");
+      row.appendChild(readingToggle.field);
+      app.appendChild(row);
+    }
+    app.appendChild(captions([payload.note]));
+    // The plain-language question the chosen view answers, above the chart.
+    const question = make("h2", "study-question");
+    app.appendChild(question);
+    const chartTitle = make("h2", "chart-title");
+    app.appendChild(chartTitle);
+    const chart = make("div", "chart");
+    app.appendChild(chart);
+    const notes = make("div");
+    app.appendChild(notes);
+    app.appendChild(footer(payload));
+
+    function fillSeasons() {
+      const format = payload.formats[Number(formatSelect.value)];
+      seasonSelect.replaceChildren();
+      format.seasons.forEach((season) => {
+        const option = make("option", "", season.label);
+        option.value = season.key;
+        seasonSelect.appendChild(option);
+      });
+    }
+    let compact = null;
+    function show() {
+      const format = payload.formats[Number(formatSelect.value)];
+      const entry = payload.entries[format.name + "|" + seasonSelect.value];
+      compact = chart.clientWidth < STUDY_COMPACT_PX;
+      const reading = readingState.reading;
+      const fig = studyFigure(entry, viewSelect.value, compact, reading);
+      const view = payload.views.find((v) => v.key === viewSelect.value);
+      question.textContent = view ? view.question : "";
+      chartTitle.hidden = !compact;
+      chartTitle.textContent = compact ? studyReading(entry, reading).layers[viewSelect.value].title : "";
+      const config = compact ? Object.assign({}, PLOTLY_CONFIG, { displayModeBar: false }) : PLOTLY_CONFIG;
+      root.Plotly.react(chart, fig.data, fig.layout, config);
+      notes.replaceChildren(captions(studyReading(entry, reading).captions[viewSelect.value]));
+      if (readingToggle) readingToggle.sync();
+    }
+    if (readingToggle) readingToggle.onChange(show);
+    formatSelect.addEventListener("change", () => {
+      fillSeasons();
+      show();
+    });
+    seasonSelect.addEventListener("change", show);
+    viewSelect.addEventListener("change", show);
+    root.addEventListener("resize", () => {
+      if (compact !== chart.clientWidth < STUDY_COMPACT_PX) show();
+    });
+    fillSeasons();
+    show();
+  }
+
+  // ---- Historical draft-to-finish curves (docs/PLAN.md M12) ----
+  // Each chart carries its figure in the points view and the rank view as a layer of changed
+  // trace and layout keys (export.py's baseline_payload), so the dots' hover isn't sent twice.
+  // The pickers' state lives in the fragment: #position=RB&axis=points&curve=position.
+  const BASELINE_COMPACT_PX = 600;
+
+  function baselineState(payload, hash) {
+    const state = Object.assign({}, payload.defaults);
+    const allowed = {
+      position: payload.positions.map((p) => p.key),
+      axis: payload.axes.map((a) => a.key),
+      curve: payload.curves.map((c) => c.key),
+    };
+    for (const part of String(hash || "").replace(/^#/, "").split("&")) {
+      const [name, value] = part.split("=");
+      if (allowed[name] && allowed[name].includes(value)) state[name] = value;
+    }
+    return state;
+  }
+
+  function baselineFragment(state) {
+    return "#position=" + state.position + "&axis=" + state.axis + "&curve=" + state.curve;
+  }
+
+  function baselineEntry(format, state) {
+    return format.entries[state.curve === "slot" ? "slot" : "position|" + state.position];
+  }
+
+  function baselineFigure(entry, axis, compact) {
+    const fig = JSON.parse(JSON.stringify(entry.figure));
+    const layer = entry.layers[axis];
+    if (layer) {
+      layer.traces.forEach((changes, i) => Object.assign(fig.data[i], changes));
+      Object.assign(fig.layout, layer.layout);
+    }
+    if (compact) {
+      // A phone keeps the chart readable: narrow margins, at least 320 px tall, no mode bar.
+      fig.layout.margin = { l: 44, r: 6, t: 10, b: 30 };
+      fig.layout.height = 560;
+      fig.layout.legend = Object.assign({}, fig.layout.legend, { y: -0.16 });
+      fig.layout.font = Object.assign({}, fig.layout.font, { size: 11 });
+    }
+    return fig;
+  }
+
+  function attribution(payload) {
+    const line = make("p", "caption");
+    const link = make("a", "", payload.attribution.text);
+    link.href = payload.attribution.href;
+    line.appendChild(link);
+    line.appendChild(doc.createTextNode("."));
+    return line;
+  }
+
+  function renderBaseline(payload, app, locked) {
+    app.appendChild(header(payload, locked));
+    const controls = make("div", "controls");
+    function field(text, id, options) {
+      const label = make("label", "season-field", text + " ");
+      const select = make("select");
+      select.id = id;
+      for (const option of options) {
+        const node = make("option", "", option.label);
+        node.value = option.key;
+        select.appendChild(node);
+      }
+      label.appendChild(select);
+      controls.appendChild(label);
+      return { label: label, select: select };
+    }
+    const formats = payload.formats.map((f, i) => ({ key: String(i), label: f.name }));
+    const formatField = field("Format", "baseline-format", formats);
+    // style.display, not hidden: the phone CSS sets display on these labels.
+    if (formats.length < 2) formatField.label.style.display = "none";
+    const curveField = field("Curve", "baseline-curve", payload.curves);
+    const positionField = field("Position", "baseline-position", payload.positions);
+    const axisField = field("Show", "baseline-axis", payload.axes);
+    app.appendChild(controls);
+    const chart = make("div", "chart");
+    app.appendChild(chart);
+    const notes = make("div");
+    app.appendChild(notes);
+    app.appendChild(footer(payload));
+
+    const state = baselineState(payload, root.location && root.location.hash);
+    curveField.select.value = state.curve;
+    positionField.select.value = state.position;
+    axisField.select.value = state.axis;
+    let compact = null;
+    function show() {
+      state.curve = curveField.select.value;
+      state.position = positionField.select.value;
+      state.axis = axisField.select.value;
+      positionField.label.style.display = state.curve === "slot" ? "none" : "";
+      const entry = baselineEntry(payload.formats[Number(formatField.select.value)], state);
+      compact = chart.clientWidth < BASELINE_COMPACT_PX;
+      const fig = baselineFigure(entry, state.axis, compact);
+      const config = compact ? Object.assign({}, PLOTLY_CONFIG, { displayModeBar: false }) : PLOTLY_CONFIG;
+      root.Plotly.react(chart, fig.data, fig.layout, config);
+      const box = captions(entry.captions[state.axis]);
+      box.appendChild(attribution(payload));
+      notes.replaceChildren(box);
+      if (root.history && root.history.replaceState) root.history.replaceState(null, "", baselineFragment(state));
+    }
+    for (const f of [formatField, curveField, positionField, axisField]) f.select.addEventListener("change", show);
+    root.addEventListener("resize", () => {
+      if (compact !== chart.clientWidth < BASELINE_COMPACT_PX) show();
+    });
+    show();
+  }
+
+  function escapeHtml(text) {
+    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function render(payload, app, locked) {
+    app.replaceChildren();
+    app.hidden = false;
+    if (payload.kind === "index") renderIndex(payload, app, locked);
+    else if (payload.kind === "study") renderStudy(payload, app, locked);
+    else if (payload.kind === "baseline") renderBaseline(payload, app, locked);
+    else renderLeague(payload, app, locked);
+  }
+
+  // The phone-layout helpers are exposed for tests (tests/test_export.py runs them in Node).
+  // export.pack: the payload gzipped and base64'd; inflated here with the browser's own
+  // DecompressionStream, so it works offline from file:// too, or, where a browser has none
+  // (Safari before 16.4), with the vendored fflate embedded beside this script.
+  async function unpack(data) {
+    if (!data || typeof data.packed !== "string") return data;
+    const binary = atob(data.packed);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    let text;
+    if (typeof root.DecompressionStream === "function") {
+      const stream = new Blob([bytes]).stream().pipeThrough(new root.DecompressionStream("gzip"));
+      text = await new Response(stream).text();
+    } else {
+      text = new TextDecoder().decode(root.fflate.gunzipSync(bytes));
+    }
+    return JSON.parse(text);
+  }
+
+  root.SiteRender = {
+    render: render, unpack: unpack, minChartWidth: minChartWidth, compactFigure: compactFigure, renderHindsight: renderHindsight,
+    initialSeasonIndex: initialSeasonIndex, leagueHref: leagueHref, header: header, tabState: tabState, tabsFor: tabsFor,
+    withIndex: withIndex, scaleState: scaleState, withReading: withReading, readingState: readingState,
+    methodState: methodState, seasonFor: seasonFor, textsFor: textsFor, parseFragment: parseFragment,
+    studyFigure: studyFigure, gridFigure: gridFigure,
+    baselineState: baselineState, baselineFigure: baselineFigure, renderBaseline: renderBaseline,
+  };
+})(self);
+</script>
+<script>
+(function () {
+  "use strict";
+  const data = JSON.parse(document.getElementById("page-data").textContent);
+  const app = document.getElementById("app");
+  const params = document.getElementById("page-params");
+  if (params) {
+    SiteUnlock.start(JSON.parse(params.textContent), data, function (text) {
+      return SiteRender.unpack(JSON.parse(text)).then(function (payload) {
+        SiteRender.render(payload, app, true);
+      });
+    });
+  } else {
+    SiteRender.unpack(data).then(function (payload) {
+      SiteRender.render(payload, app, false);
+    });
+  }
+})();
+</script>
+</body>
+</html>

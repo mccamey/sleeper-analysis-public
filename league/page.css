@@ -1,0 +1,173 @@
+/* Dark theme matching the Streamlit dashboard (colours from charts.py). */
+:root { color-scheme: dark; }
+/* Some rules below set display on elements the page hides (a control on a tab it doesn't
+   change, M14), so hidden always wins. */
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: #0e1117;
+  color: #fafafa;
+  font: 16px/1.5 "Source Sans Pro", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+main { max-width: 1500px; margin: 0 auto; padding: 24px 32px 48px; }
+h1 { font-size: 2rem; margin: 0 0 12px; }
+h2 { font-size: 1.4rem; margin: 32px 0 4px; }
+a { color: #8cc4ff; }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 16px; }
+.site-nav { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; margin: -8px 0 8px; }
+.site-nav-link {
+  display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box;
+  padding: 0 14px; border: 1px solid #4a4d57; border-radius: 8px; background: #262730;
+  color: #8cc4ff; text-decoration: none;
+}
+.site-nav-link:hover, .site-nav-link:focus-visible { border-color: #8cc4ff; }
+.lock-link { font-size: 0.9rem; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 8px; }
+select, input, button {
+  font: inherit; color: #fafafa; background: #262730;
+  border: 1px solid #4a4d57; border-radius: 6px; padding: 6px 10px;
+}
+button { cursor: pointer; background: #338ced; border-color: #338ced; }
+button:disabled { opacity: 0.6; cursor: wait; }
+.chart { width: 100%; min-height: 560px; }
+.chart-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.chart-title { font-size: 1.1rem; margin: 12px 0 0; }
+.study-question { font-size: 1.2rem; margin: 20px 0 4px; }
+.captions { margin: 4px 0; }
+.caption { color: #c9cdd4; font-size: 0.875rem; margin: 4px 0; }
+/* Lines that are data or state rather than explanation (M14): the footer, the best possible
+   draft card's ranking, the Picks tab's empty state. */
+.data-line { color: #c9cdd4; font-size: 0.875rem; margin: 4px 0; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; font-size: 0.9rem; margin-top: 8px; }
+th, td { padding: 6px 12px; border-bottom: 1px solid #30333d; text-align: left; }
+th { color: #c9cdd4; font-weight: 600; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.unowned td { color: #a3a8b4; font-style: italic; }
+.league-list { font-size: 1.2rem; }
+#lock-screen { max-width: 420px; margin: 12vh auto 0; }
+#unlock-form { display: flex; flex-direction: column; gap: 10px; }
+.remember { color: #c9cdd4; font-size: 0.9rem; }
+#unlock-error { color: #ff9c9c; min-height: 1.5em; margin: 0; }
+footer { margin-top: 32px; }
+@media (max-width: 600px) {
+  main { padding: 16px 12px 32px; }
+  h1 { font-size: 1.5rem; }
+  h2 { font-size: 1.2rem; }
+  th, td { padding: 6px 8px; }
+}
+/* League picker (M10): above the season picker; full width on a phone, long names cut. */
+.league-field { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; max-width: 100%; }
+.league-field select { min-height: 44px; min-width: 220px; max-width: 100%; text-overflow: ellipsis; }
+@media (max-width: 600px) {
+  .league-field { flex-direction: column; align-items: stretch; gap: 4px; }
+  .league-field select { width: 100%; min-width: 0; box-sizing: border-box; }
+  /* The season picker matches the League picker under it: full width, 44 px tall. */
+  .season-field { display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: 100%; }
+  .season-field select { width: 100%; min-height: 44px; box-sizing: border-box; }
+}
+/* Team scores toggle (M9): a segmented control, full width on a phone. */
+.scale-field { display: flex; align-items: center; gap: 8px; }
+.scale-label { color: #c9cdd4; }
+.seg-toggle { display: inline-flex; border: 1px solid #4a4d57; border-radius: 6px; overflow: hidden; }
+.seg-option { background: #262730; border: 0; border-radius: 0; min-height: 44px; padding: 6px 14px; }
+.seg-option[aria-checked="true"] { background: #338ced; }
+/* Expectation method (M13): long labels on a desktop, short ones on a phone; an option with
+   no data for the season is greyed out, with the reason as its tooltip (M14). */
+.seg-option .phone-only { display: none; }
+.seg-option:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (max-width: 600px) {
+  .scale-field { flex-direction: column; align-items: stretch; gap: 4px; width: 100%; }
+  .seg-toggle { display: flex; width: 100%; box-sizing: border-box; }
+  .seg-option { flex: 1 1 50%; }
+  .seg-option .wide-only { display: none; }
+  .seg-option .phone-only { display: inline; }
+}
+/* League history (M5): manager grids and their tables. */
+.history-title { font-size: 1.05rem; margin: 20px 0 0; }
+.grid-chart { width: 100%; }
+.picks-heading { font-size: 0.95rem; margin: 12px 0 0; }
+.picks-table td.num, .picks-table th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.picks-table td, .picks-table th { padding: 6px 8px; }
+/* Value kept (M5e): on a phone only the shares and the most points elsewhere stay. */
+@media (max-width: 600px) {
+  .kept td:nth-child(2), .kept th:nth-child(2), .kept td:nth-child(3), .kept th:nth-child(3),
+  .kept td:nth-child(5), .kept th:nth-child(5),
+  .history-kept td:nth-child(3), .history-kept th:nth-child(3),
+  .history-kept td:nth-child(4), .history-kept th:nth-child(4),
+  .history-kept td:nth-child(6), .history-kept th:nth-child(6) { display: none; }
+  .kept td, .kept th, .history-kept td, .history-kept th { padding: 6px 6px; }
+}
+.picks-table .phone-only { display: none; }
+.picks-table td:nth-child(2) { white-space: nowrap; }
+@media (max-width: 600px) {
+  .picks-table .wide-only { display: none; }
+  .picks-table .phone-only { display: inline; color: #c9cdd4; }
+  .picks-table { font-size: 0.85rem; }
+  .picks-table td, .picks-table th { padding: 6px 5px; }
+}
+/* Best possible draft card (M7b): a table on desktop, two-line rows on a phone. */
+.hs-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 8px 0; }
+.hs-field select { min-height: 44px; min-width: 220px; }
+.hs-toggle { display: inline-flex; border: 1px solid #4a4d57; border-radius: 6px; overflow: hidden; }
+.hs-rule { background: #262730; border: 0; border-radius: 0; min-height: 44px; padding: 6px 14px; }
+.hs-rule[aria-checked="true"] { background: #338ced; }
+.hs-title { font-weight: 600; margin: 12px 0 0; }
+.hs-summary { margin: 4px 0; font-variant-numeric: tabular-nums; }
+.hs-table td.num { white-space: nowrap; }
+.hs-list { display: none; list-style: none; padding: 0; margin: 8px 0; }
+.hs-list li { border-bottom: 1px solid #30333d; padding: 6px 0; font-size: 0.9rem; }
+.hs-line { display: flex; align-items: baseline; gap: 5px; min-width: 0; white-space: nowrap; }
+.hs-pick { font-variant-numeric: tabular-nums; color: #c9cdd4; }
+.hs-label { color: #c9cdd4; flex: none; }
+.hs-name { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.hs-pos { color: #c9cdd4; flex: none; font-size: 0.875rem; }
+.hs-note { flex: none; color: #c9cdd4; font-size: 0.8rem; }
+.hs-val { flex: none; padding: 0 4px; border-radius: 4px; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+  .hs-wide { display: none; }
+  .hs-list { display: block; }
+  .hs-controls { flex-direction: column; align-items: stretch; }
+  .hs-field, .hs-field select, .hs-toggle { width: 100%; box-sizing: border-box; }
+  .hs-field { display: flex; flex-direction: column; gap: 4px; }
+  .hs-rule { flex: 1 1 50%; }
+}
+.public-link { color: #c9cdd4; font-size: 0.9rem; margin-top: 24px; }
+/* League page tabs (M14). The toggles sit inline on a desktop and behind the View button on
+   a phone; the tab bar sticks to the top and scrolls sideways inside itself if it must. */
+.view-toggle { display: none; }
+.view-options { display: contents; }
+.tab-bar {
+  position: sticky; top: 0; z-index: 10; display: flex; gap: 4px; margin: 0;
+  background: #0e1117; border-bottom: 1px solid #30333d; overflow-x: auto; scrollbar-width: none;
+}
+/* The space above the bar is on its anchor, so a tab change scrolls the bar to the very top. */
+.tab-anchor { height: 16px; }
+.tab {
+  flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 0;
+  border-bottom: 3px solid transparent; background: transparent; color: #c9cdd4; white-space: nowrap;
+}
+.tab:hover { color: #fafafa; }
+.tab[aria-selected="true"] { color: #fafafa; border-bottom-color: #338ced; font-weight: 600; }
+.tab:focus-visible { outline: 2px solid #8cc4ff; outline-offset: -2px; }
+.tab-panel > h2:first-child, .tab-panel > .history-part:first-child > .history-title {
+  margin-top: 16px;
+}
+@media (max-width: 600px) {
+  .site-nav { gap: 6px; }
+  .site-nav-link { flex: 1 1 auto; justify-content: center; padding: 0 8px; font-size: 0.85rem; }
+  .controls { gap: 8px; }
+  .view-toggle {
+    display: block; width: 100%; min-height: 44px; text-align: left;
+    background: #262730; border-color: #4a4d57;
+  }
+  .view-toggle::after { content: " ▾"; float: right; }
+  .view-toggle[aria-expanded="true"]::after { content: " ▴"; }
+  .view-options { display: none; }
+  .view-toggle[aria-expanded="true"] + .view-options {
+    display: flex; flex-direction: column; gap: 8px; width: 100%;
+  }
+  .tab-anchor { height: 8px; }
+  .tab-bar { gap: 0; }
+  .tab { padding: 0 9px; flex: 1 0 auto; }
+}
