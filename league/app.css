@@ -1,0 +1,18 @@
+/* Extra styles for the bring-your-own-league page; the base theme is page.css. */
+#intro p { max-width: 900px; }
+.privacy { color: #c9cdd4; }
+#lookup { display: flex; flex-direction: column; gap: 6px; margin: 16px 0 8px; }
+#lookup .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+#who { min-width: 320px; flex: 1 1 320px; max-width: 520px; }
+.inline { display: inline-flex; gap: 6px; align-items: center; }
+#message { min-height: 1.5em; margin: 4px 0; }
+#message.error { color: #ff9c9c; }
+.choice-list { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 6px; }
+.choice-list button { background: #262730; border-color: #4a4d57; text-align: left; }
+.choice-list button:hover { border-color: #338ced; }
+.choice-list .detail { color: #c9cdd4; font-size: 0.9rem; margin-left: 8px; }
+.round { width: 4.5em; }
+.progress { list-style: none; padding: 0; margin: 8px 0; color: #c9cdd4; font-size: 0.9rem; }
+#setup .controls { margin-top: 12px; }
+#more { margin: 16px 0; }
+#more button { background: #262730; border-color: #338ced; }

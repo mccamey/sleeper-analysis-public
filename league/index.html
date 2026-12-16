@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<!-- The page only talks to Sleeper's public API; nothing else is allowed to load or connect. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.sleeper.app; base-uri 'none'; form-action 'none'">
+<title>Draft value heatmap: your league</title>
+<link rel="stylesheet" href="page.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main>
+<section id="intro">
+  <h1>How well did your league draft?</h1>
+  <p>Type your Sleeper username (or paste a league ID) to see every draft in your league's history as a heatmap: rounds down the side, teams across the top, and each pick coloured by how its player scored against what was expected of that pick.</p>
+  <p class="privacy"><strong>No password, no login.</strong> Sleeper's league data is public, so a username or league ID is all it takes, and this page will never ask for anything more. Everything runs in your browser: requests go straight from you to Sleeper, there is no server of ours, no analytics and no record of who looked up what. Downloaded stats are kept only in this browser's own cache, which you can <a href="#" id="clear-cache">clear</a> at any time.</p>
+  <form id="lookup" autocomplete="off">
+    <label for="who">Sleeper username or league ID</label>
+    <div class="row">
+      <input id="who" name="who" required spellcheck="false" placeholder="e.g. your_username, or a league ID from the league's settings in the Sleeper app">
+      <label class="inline" for="season-year">Season</label>
+      <select id="season-year"></select>
+      <button type="submit">Find leagues</button>
+    </div>
+  </form>
+  <p id="message" role="alert"></p>
+  <ul id="leagues" class="choice-list"></ul>
+</section>
+<section id="setup" hidden>
+  <h2 id="setup-title"></h2>
+  <p class="caption">Pick the seasons to analyse. Each season downloads its weekly stats from Sleeper (about 1 MB compressed), so it starts with the latest complete season; you can add the rest afterwards.</p>
+  <ul id="seasons" class="choice-list"></ul>
+  <div class="controls">
+    <label>Expectation <select id="method"></select></label>
+    <label class="inline"><input type="checkbox" id="centred"> Centred (0 = average pick for the round)</label>
+    <label>Rounds <input id="round-first" type="number" min="1" class="round"> to <input id="round-last" type="number" min="1" class="round"></label>
+    <label>Columns <select id="order"><option value="slot">Draft slot</option><option value="place">Final place</option></select></label>
+    <button id="build" type="button">Build heatmap</button>
+  </div>
+  <p id="method-note" class="caption"></p>
+  <ul id="progress" class="progress"></ul>
+  <p id="volume" class="caption"></p>
+</section>
+<div id="app" hidden></div>
+<section id="more" hidden>
+  <button id="load-rest" type="button"></button>
+</section>
+<noscript><p>This page needs JavaScript.</p></noscript>
+</main>
+<script src="plotly-cartesian-4.1.1.min.js"></script>
+<script src="render.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
