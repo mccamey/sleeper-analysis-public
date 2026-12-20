@@ -1,0 +1,127 @@
+# Builds the password-protected league site from the private source repo and publishes it to
+# this repo's gh-pages branch.
+#
+# Why it runs here: Actions in a private repo spend the account's paid minutes, and a billing
+# hold stops them. Standard GitHub-hosted runners are free for public repos, so the weekly
+# refresh keeps working whatever the private repo's billing says.
+#
+# This repo's logs are public, so:
+#   - the source repo's name comes from a secret (masked as *** in the log);
+#   - every build command's output goes to a file on the runner, never to the log. A failed
+#     step is named but its output is not shown; rerun it locally to see why.
+#   - nothing is cached: an Actions cache can be read by pull requests from forks.
+# Only the encrypted site leaves the runner. No pull_request trigger, so fork PRs never get
+# the secrets.
+#
+# Secrets (Settings > Secrets and variables > Actions):
+#   SOURCE_REPO    owner/name of the private source repo
+#   SOURCE_TOKEN   fine-grained token with Contents: read on that repo only
+#   SITE_PASSWORD  the site password (16+ characters)
+name: Publish site
+
+on:
+  # Daily at 12:00 UTC. Merges to the source repo go live within a day, and Tuesday's run
+  # (after Monday night's games) picks up the week's results. Daily also keeps this repo
+  # active, since GitHub turns off schedules in public repos after 60 days without activity.
+  schedule:
+    - cron: "0 12 * * *"
+  # Run it by hand any time: Actions > Publish site > Run workflow.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-site
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check the secrets
+        env:
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+          SOURCE_REPO: ${{ secrets.SOURCE_REPO }}
+          SOURCE_TOKEN: ${{ secrets.SOURCE_TOKEN }}
+        # Fails before anything is built, so the site can never go out unprotected.
+        run: |
+          missing=0
+          for name in SOURCE_REPO SOURCE_TOKEN SITE_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The $name secret is not set. See the README."
+              missing=1
+            fi
+          done
+          [ "$missing" = 0 ] || exit 1
+          if [ "${#SITE_PASSWORD}" -lt 16 ]; then
+            echo "::error::SITE_PASSWORD must be at least 16 characters."
+            exit 1
+          fi
+
+      - name: Check out the source
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ secrets.SOURCE_REPO }}
+          token: ${{ secrets.SOURCE_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Fetch, analyse and build the league page
+        working-directory: source
+        run: |
+          set -uo pipefail
+          log="$RUNNER_TEMP/build.log"
+          step() {
+            local label="$1"; shift
+            echo "$label"
+            if ! "$@" >>"$log" 2>&1; then
+              echo "::error::$label failed. Its output is hidden because this log is public; run the same step locally to see why."
+              exit 1
+            fi
+          }
+          step "Install Python dependencies" uv sync --locked
+          step "Fetch league history from Sleeper" uv run sleeper-analysis fetch
+          step "Analyse" uv run sleeper-analysis analyze
+          step "Install web dependencies" npm --prefix web ci
+          step "Test the league page" npm --prefix web test
+          step "Build the league page" npm --prefix web run build
+
+      # SITE_PASSWORD reaches only this step and the check above, never a third-party action.
+      - name: Build the encrypted site
+        working-directory: source
+        env:
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+        run: |
+          if ! uv run sleeper-analysis site --out-dir "$RUNNER_TEMP/site" --web-dir web/dist \
+              >>"$RUNNER_TEMP/build.log" 2>&1; then
+            echo "::error::Building the site failed. Its output is hidden because this log is public."
+            exit 1
+          fi
+          echo "Built $(find "$RUNNER_TEMP/site" -type f | wc -l) files"
+
+      # One fresh orphan commit each time, so old builds don't pile up in public history.
+      - name: Publish to gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP/site"
+          touch .nojekyll
+          git init -q
+          git checkout -q --orphan gh-pages
+          git add -A
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898273+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "Publish site"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+          echo "Published to gh-pages"
